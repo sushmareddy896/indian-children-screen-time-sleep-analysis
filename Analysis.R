@@ -1906,4 +1906,567 @@ cat(
 
 cat("\nVisualisation and assumption assessment completed.\n")
 
+# ==============================================================
+# SECTION 6: INFERENTIAL STATISTICAL ANALYSIS
+# ==============================================================
+
+cat("\n")
+cat("====================================================\n")
+cat("SECTION 6: HYPOTHESIS TESTING\n")
+cat("====================================================\n")
+
+# Display the research question.
+cat("\nResearch question:\n")
+
+cat(
+  
+  "Is there a statistically significant difference in mean",
+  
+  "daily screen time between children with and without",
+  
+  "recorded poor sleep?\n"
+  
+)
+
+# Display the null hypothesis.
+cat("\nNull hypothesis (H0):\n")
+
+cat(
+  
+  "Mean daily screen time is equal between the two groups.\n"
+  
+)
+
+# Display the alternative hypothesis.
+cat("\nAlternative hypothesis (H1):\n")
+
+cat(
+  
+  "Mean daily screen time differs between the two groups.\n"
+  
+)
+
+# Display the selected test.
+cat("\nStatistical test: Welch's independent samples t-test\n")
+
+# Display the type of alternative hypothesis.
+cat("Alternative hypothesis: Two-sided\n")
+
+# Display the significance and confidence levels.
+cat("Significance level:", alpha, "\n")
+
+cat(
+  "Confidence level:",
+  confidence_level * 100,
+  "%\n"
+)
+
+# --------------------------------------------------------------
+# Perform the primary statistical hypothesis test.
+# --------------------------------------------------------------
+
+welch_test_result <- t.test(
+  
+  # First independent sample.
+  x = poor_sleep_screen_time,
+  
+  # Second independent sample.
+  y = no_poor_sleep_screen_time,
+  
+  # Test for a difference in either direction.
+  alternative = "two.sided",
+  
+  # Hypothesised difference under the null hypothesis.
+  mu = 0,
+  
+  # The samples are independent, not paired.
+  paired = FALSE,
+  
+  # Do not assume equal population variances.
+  var.equal = FALSE,
+  
+  # Calculate a 95% confidence interval.
+  conf.level = confidence_level
+  
+)
+
+# Display the complete R statistical test output.
+cat("\nWelch's independent samples t-test results:\n")
+
+print(welch_test_result)
+
+# --------------------------------------------------------------
+# Extract the individual components of Welch's t-test.
+# --------------------------------------------------------------
+
+# Extract the calculated t-statistic.
+t_statistic <- as.numeric(
+  welch_test_result$statistic
+)
+
+# Extract the Welch-Satterthwaite degrees of freedom.
+degrees_of_freedom <- as.numeric(
+  welch_test_result$parameter
+)
+
+# Extract the calculated p-value.
+p_value <- welch_test_result$p.value
+
+# Extract the lower confidence interval boundary.
+confidence_interval_lower <- welch_test_result$conf.int[1]
+
+# Extract the upper confidence interval boundary.
+confidence_interval_upper <- welch_test_result$conf.int[2]
+
+# Extract the estimated mean for the poor sleep group.
+estimated_mean_poor_sleep <- as.numeric(
+  welch_test_result$estimate[1]
+)
+
+# Extract the estimated mean for the comparison group.
+estimated_mean_no_poor_sleep <- as.numeric(
+  welch_test_result$estimate[2]
+)
+
+# Calculate the difference between estimated group means.
+estimated_mean_difference <- (
+  
+  estimated_mean_poor_sleep -
+    
+    estimated_mean_no_poor_sleep
+  
+)
+
+# Display the extracted statistics.
+cat("\nExtracted statistical test results:\n")
+
+cat(
+  "t-statistic:",
+  round(t_statistic, 4),
+  "\n"
+)
+
+cat(
+  "Degrees of freedom:",
+  round(degrees_of_freedom, 4),
+  "\n"
+)
+
+# Display the exact computed p-value in scientific notation.
+cat(
+  
+  "p-value:",
+  
+  format(
+    p_value,
+    scientific = TRUE,
+    digits = 8
+  ),
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "Mean difference:",
+  
+  round(estimated_mean_difference, 4),
+  
+  "hours\n"
+  
+)
+
+cat(
+  
+  "95% confidence interval:",
+  
+  "[",
+  
+  round(confidence_interval_lower, 4),
+  
+  ",",
+  
+  round(confidence_interval_upper, 4),
+  
+  "] hours\n"
+  
+)
+
+# --------------------------------------------------------------
+# Independently verify Welch's t-test calculations.
+# --------------------------------------------------------------
+
+# Calculate the variance of the first group mean.
+variance_of_mean_poor_sleep <- (
+  
+  variance_poor_sleep / n_poor_sleep
+  
+)
+
+# Calculate the variance of the second group mean.
+variance_of_mean_no_poor_sleep <- (
+  
+  variance_no_poor_sleep / n_no_poor_sleep
+  
+)
+
+# Calculate the standard error of the difference.
+standard_error_difference <- sqrt(
+  
+  variance_of_mean_poor_sleep +
+    
+    variance_of_mean_no_poor_sleep
+  
+)
+
+# Calculate Welch's t-statistic manually.
+manual_t_statistic <- (
+  
+  mean_poor_sleep - mean_no_poor_sleep
+  
+) / standard_error_difference
+
+# Calculate the numerator of the degrees-of-freedom formula.
+df_numerator <- (
+  
+  variance_of_mean_poor_sleep +
+    
+    variance_of_mean_no_poor_sleep
+  
+)^2
+
+# Calculate the denominator of the degrees-of-freedom formula.
+df_denominator <- (
+  
+  variance_of_mean_poor_sleep^2 /
+    
+    (n_poor_sleep - 1)
+  
+) + (
+  
+  variance_of_mean_no_poor_sleep^2 /
+    
+    (n_no_poor_sleep - 1)
+  
+)
+
+# Calculate Welch-Satterthwaite degrees of freedom.
+manual_degrees_of_freedom <- (
+  
+  df_numerator / df_denominator
+  
+)
+
+# Calculate the two-tailed p-value manually.
+manual_p_value <- 2 * pt(
+  
+  q = -abs(manual_t_statistic),
+  
+  df = manual_degrees_of_freedom
+  
+)
+
+# Display the independently calculated results.
+cat("\nManual statistical verification:\n")
+
+cat(
+  
+  "Manually calculated t-statistic:",
+  
+  round(manual_t_statistic, 6),
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "Manually calculated degrees of freedom:",
+  
+  round(manual_degrees_of_freedom, 6),
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "Manually calculated p-value:",
+  
+  format(
+    manual_p_value,
+    scientific = TRUE,
+    digits = 8
+  ),
+  
+  "\n"
+  
+)
+
+# Verify that manual and built-in results agree.
+stopifnot(
+  
+  isTRUE(
+    
+    all.equal(
+      manual_t_statistic,
+      t_statistic
+    )
+    
+  ),
+  
+  isTRUE(
+    
+    all.equal(
+      manual_degrees_of_freedom,
+      degrees_of_freedom
+    )
+    
+  ),
+  
+  isTRUE(
+    
+    all.equal(
+      log(manual_p_value),
+      log(p_value)
+    )
+    
+  )
+  
+)
+
+cat("\nManual verification passed successfully.\n")
+
+# --------------------------------------------------------------
+# Determine whether the null hypothesis should be rejected.
+# --------------------------------------------------------------
+
+cat("\nHypothesis testing decision:\n")
+
+# Compare the calculated p-value with alpha.
+if (p_value < alpha) {
+  
+  hypothesis_decision <- "Reject H0"
+  
+  cat("The p-value is less than the significance level.\n")
+  
+  cat("Decision: Reject the null hypothesis.\n")
+  
+  cat(
+    
+    "There is a statistically significant difference in",
+    
+    "mean daily screen time between the two groups.\n"
+    
+  )
+  
+} else {
+  
+  hypothesis_decision <- "Do not reject H0"
+  
+  cat(
+    
+    "The p-value is greater than or equal to",
+    
+    "the significance level.\n"
+    
+  )
+  
+  cat("Decision: Do not reject the null hypothesis.\n")
+  
+  cat(
+    
+    "There is insufficient statistical evidence to",
+    
+    "conclude that the group means differ.\n"
+    
+  )
+  
+}
+
+# --------------------------------------------------------------
+# Calculate the standardised effect size using Cohen's d.
+# --------------------------------------------------------------
+
+calculate_cohens_d <- function(group_one, group_two) {
+  
+  # Calculate the sample sizes.
+  n1 <- length(group_one)
+  
+  n2 <- length(group_two)
+  
+  # Calculate the group means.
+  mean1 <- mean(group_one)
+  
+  mean2 <- mean(group_two)
+  
+  # Calculate the group variances.
+  variance1 <- var(group_one)
+  
+  variance2 <- var(group_two)
+  
+  # Calculate the weighted pooled variance.
+  pooled_variance <- (
+    
+    ((n1 - 1) * variance1) +
+      
+      ((n2 - 1) * variance2)
+    
+  ) / (n1 + n2 - 2)
+  
+  # Calculate the pooled standard deviation.
+  pooled_standard_deviation <- sqrt(
+    pooled_variance
+  )
+  
+  # Prevent division by zero.
+  if (pooled_standard_deviation == 0) {
+    return(NA_real_)
+  }
+  
+  # Calculate Cohen's d.
+  effect_size <- (
+    
+    mean1 - mean2
+    
+  ) / pooled_standard_deviation
+  
+  # Return the standardised effect size.
+  return(effect_size)
+  
+}
+
+# Calculate the primary effect size.
+cohens_d <- calculate_cohens_d(
+  
+  poor_sleep_screen_time,
+  
+  no_poor_sleep_screen_time
+  
+)
+
+# Display the effect size.
+cat("\nEffect size assessment:\n")
+
+cat(
+  "Cohen's d:",
+  round(cohens_d, 4),
+  "\n"
+)
+
+# --------------------------------------------------------------
+# Interpret Cohen's d using conventional reference thresholds.
+# --------------------------------------------------------------
+
+# Use the absolute value to classify effect magnitude.
+absolute_effect_size <- abs(cohens_d)
+
+# Classify the effect size.
+if (is.na(absolute_effect_size)) {
+  
+  effect_size_interpretation <- "Undefined"
+  
+} else if (absolute_effect_size < 0.20) {
+  
+  effect_size_interpretation <- "Negligible"
+  
+} else if (absolute_effect_size < 0.50) {
+  
+  effect_size_interpretation <- "Small"
+  
+} else if (absolute_effect_size < 0.80) {
+  
+  effect_size_interpretation <- "Medium"
+  
+} else {
+  
+  effect_size_interpretation <- "Large"
+  
+}
+
+# Display the effect size classification.
+cat(
+  
+  "Conventional effect size classification:",
+  
+  effect_size_interpretation,
+  
+  "\n"
+  
+)
+
+# --------------------------------------------------------------
+# Create a structured table containing hypothesis test results.
+# --------------------------------------------------------------
+
+statistical_test_summary <- data.frame(
+  
+  Statistical_Test = "Welch Two Sample t-test",
+  
+  Alternative_Hypothesis = "Two-sided",
+  
+  Sample_Size_Poor_Sleep = n_poor_sleep,
+  
+  Sample_Size_No_Poor_Sleep = n_no_poor_sleep,
+  
+  Mean_Poor_Sleep = estimated_mean_poor_sleep,
+  
+  Mean_No_Poor_Sleep = estimated_mean_no_poor_sleep,
+  
+  Mean_Difference_Hours = estimated_mean_difference,
+  
+  Mean_Difference_Minutes = estimated_mean_difference * 60,
+  
+  Standard_Error = standard_error_difference,
+  
+  T_Statistic = t_statistic,
+  
+  Degrees_Of_Freedom = degrees_of_freedom,
+  
+  P_Value = p_value,
+  
+  Significance_Level = alpha,
+  
+  Confidence_Level = confidence_level,
+  
+  Lower_Confidence_Interval = confidence_interval_lower,
+  
+  Upper_Confidence_Interval = confidence_interval_upper,
+  
+  Cohens_D = cohens_d,
+  
+  Effect_Size_Classification = effect_size_interpretation,
+  
+  Hypothesis_Decision = hypothesis_decision
+  
+)
+
+# Display the complete statistical results table.
+cat("\nComplete statistical test summary:\n")
+
+print(
+  statistical_test_summary,
+  row.names = FALSE
+)
+
+# Export the results as a CSV file.
+write.csv(
+  
+  statistical_test_summary,
+  
+  file = file.path(
+    
+    results_directory,
+    
+    "03_Welch_T_Test_Results.csv"
+    
+  ),
+  
+  row.names = FALSE
+  
+)
+
+cat("\nInferential statistical analysis completed.\n")
+
 
