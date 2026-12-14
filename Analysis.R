@@ -675,3 +675,268 @@ stopifnot(
 
 cat("\nData preprocessing completed successfully.\n")
 
+# ==============================================================
+# SECTION 4: DESCRIPTIVE STATISTICAL ANALYSIS
+# ==============================================================
+
+cat("\n")
+cat("====================================================\n")
+cat("SECTION 4: DESCRIPTIVE STATISTICS\n")
+cat("====================================================\n")
+
+# Calculate the average age of all observations.
+overall_mean_age <- mean(
+  analysis_data$Age
+)
+
+# Calculate the overall mean daily screen time.
+overall_mean_screen_time <- mean(
+  analysis_data$Avg_Daily_Screen_Time_hr
+)
+
+# Calculate the overall median daily screen time.
+overall_median_screen_time <- median(
+  analysis_data$Avg_Daily_Screen_Time_hr
+)
+
+# Calculate the overall standard deviation.
+overall_sd_screen_time <- sd(
+  analysis_data$Avg_Daily_Screen_Time_hr
+)
+
+# Display overall descriptive statistics.
+cat("\nOverall descriptive statistics:\n")
+
+cat(
+  "Mean age:",
+  round(overall_mean_age, 2),
+  "years\n"
+)
+
+cat(
+  "Mean daily screen time:",
+  round(overall_mean_screen_time, 2),
+  "hours\n"
+)
+
+cat(
+  "Median daily screen time:",
+  round(overall_median_screen_time, 2),
+  "hours\n"
+)
+
+cat(
+  "Standard deviation:",
+  round(overall_sd_screen_time, 2),
+  "hours\n"
+)
+
+# --------------------------------------------------------------
+# Define a reusable descriptive statistics function.
+# --------------------------------------------------------------
+
+calculate_descriptive_statistics <- function(values) {
+  
+  # Calculate sample size.
+  sample_size <- length(values)
+  
+  # Calculate arithmetic mean.
+  mean_value <- mean(values)
+  
+  # Calculate median.
+  median_value <- median(values)
+  
+  # Calculate sample standard deviation.
+  standard_deviation <- sd(values)
+  
+  # Calculate sample variance.
+  variance_value <- var(values)
+  
+  # Calculate minimum value.
+  minimum_value <- min(values)
+  
+  # Calculate maximum value.
+  maximum_value <- max(values)
+  
+  # Calculate the first quartile.
+  first_quartile <- quantile(
+    values,
+    probs = 0.25,
+    names = FALSE
+  )
+  
+  # Calculate the third quartile.
+  third_quartile <- quantile(
+    values,
+    probs = 0.75,
+    names = FALSE
+  )
+  
+  # Calculate interquartile range.
+  interquartile_range <- IQR(values)
+  
+  # Calculate standard error of the mean.
+  standard_error <- standard_deviation / sqrt(sample_size)
+  
+  # Combine calculated statistics into a data frame.
+  descriptive_results <- data.frame(
+    
+    Sample_Size = sample_size,
+    Mean = mean_value,
+    Median = median_value,
+    Standard_Deviation = standard_deviation,
+    Variance = variance_value,
+    Minimum = minimum_value,
+    Q1 = first_quartile,
+    Q3 = third_quartile,
+    Maximum = maximum_value,
+    IQR = interquartile_range,
+    Standard_Error = standard_error
+    
+  )
+  
+  # Return the calculated statistics.
+  return(descriptive_results)
+  
+}
+
+
+# --------------------------------------------------------------
+# Calculate descriptive statistics for the poor sleep group.
+# --------------------------------------------------------------
+
+poor_sleep_statistics <- calculate_descriptive_statistics(
+  poor_sleep_screen_time
+)
+
+# Calculate descriptive statistics for the comparison group.
+no_poor_sleep_statistics <- calculate_descriptive_statistics(
+  no_poor_sleep_screen_time
+)
+
+# Calculate descriptive statistics for the complete dataset.
+overall_statistics <- calculate_descriptive_statistics(
+  analysis_data$Avg_Daily_Screen_Time_hr
+)
+
+# Display results separately.
+cat("\nDescriptive statistics - Poor sleep:\n")
+print(poor_sleep_statistics)
+
+cat("\nDescriptive statistics - No poor sleep:\n")
+print(no_poor_sleep_statistics)
+
+cat("\nDescriptive statistics - Overall dataset:\n")
+print(overall_statistics)
+
+# --------------------------------------------------------------
+# Add descriptive labels to the statistical results.
+# --------------------------------------------------------------
+
+poor_sleep_statistics <- data.frame(
+  Sleep_Status = "Poor sleep",
+  poor_sleep_statistics
+)
+
+no_poor_sleep_statistics <- data.frame(
+  Sleep_Status = "No poor sleep",
+  no_poor_sleep_statistics
+)
+
+overall_statistics <- data.frame(
+  Sleep_Status = "Overall",
+  overall_statistics
+)
+
+# Combine the results into a single data frame.
+descriptive_statistics_table <- rbind(
+  
+  poor_sleep_statistics,
+  
+  no_poor_sleep_statistics,
+  
+  overall_statistics
+  
+)
+
+# Display the combined descriptive statistics.
+cat("\nCombined descriptive statistics:\n")
+
+print(
+  descriptive_statistics_table,
+  row.names = FALSE
+)
+
+# Export the combined table.
+write.csv(
+  
+  descriptive_statistics_table,
+  
+  file = file.path(
+    results_directory,
+    "02_Descriptive_Statistics.csv"
+  ),
+  
+  row.names = FALSE
+  
+)
+
+# --------------------------------------------------------------
+# Compare the means and medians between both groups.
+# --------------------------------------------------------------
+
+mean_poor_sleep <- mean(
+  poor_sleep_screen_time
+)
+
+mean_no_poor_sleep <- mean(
+  no_poor_sleep_screen_time
+)
+
+median_poor_sleep <- median(
+  poor_sleep_screen_time
+)
+
+median_no_poor_sleep <- median(
+  no_poor_sleep_screen_time
+)
+
+# Calculate the difference between group means in hours.
+mean_difference_hours <- (
+  mean_poor_sleep - mean_no_poor_sleep
+)
+
+# Convert the difference from hours to minutes.
+mean_difference_minutes <- (
+  mean_difference_hours * 60
+)
+
+# Calculate the difference between group medians.
+median_difference <- (
+  median_poor_sleep - median_no_poor_sleep
+)
+
+# Display the preliminary comparisons.
+cat("\nPreliminary group comparisons:\n")
+
+cat(
+  "Mean difference:",
+  round(mean_difference_hours, 3),
+  "hours\n"
+)
+
+cat(
+  "Mean difference:",
+  round(mean_difference_minutes, 2),
+  "minutes\n"
+)
+
+cat(
+  "Median difference:",
+  round(median_difference, 3),
+  "hours\n"
+)
+
+cat("\nDescriptive statistical analysis completed.\n")
+
+
