@@ -2469,4 +2469,651 @@ write.csv(
 
 cat("\nInferential statistical analysis completed.\n")
 
+# ==============================================================
+# SECTION 7: SENSITIVITY ANALYSIS
+# ==============================================================
 
+cat("\n")
+cat("====================================================\n")
+cat("SECTION 7: SENSITIVITY ANALYSIS\n")
+cat("====================================================\n")
+
+# Create a separate dataset containing unique observations.
+# This does not modify the primary analytical dataset.
+sensitivity_data <- unique(
+  analysis_data
+)
+
+# Calculate the original sample size.
+original_sample_size <- nrow(
+  analysis_data
+)
+
+# Calculate the sensitivity analysis sample size.
+sensitivity_sample_size <- nrow(
+  sensitivity_data
+)
+
+# Calculate the number of identical rows excluded.
+excluded_records <- (
+  
+  original_sample_size -
+    
+    sensitivity_sample_size
+  
+)
+
+# Display the sensitivity analysis sample sizes.
+cat(
+  
+  "\nOriginal sample size:",
+  
+  original_sample_size,
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "Sensitivity analysis sample size:",
+  
+  sensitivity_sample_size,
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "Identical rows excluded:",
+  
+  excluded_records,
+  
+  "\n"
+  
+)
+
+
+# --------------------------------------------------------------
+# Extract screen time observations after excluding identical rows.
+# --------------------------------------------------------------
+
+sensitivity_poor_sleep <- sensitivity_data$Avg_Daily_Screen_Time_hr[
+  sensitivity_data$Sleep_Status == "Poor sleep"
+]
+
+sensitivity_no_poor_sleep <- sensitivity_data$Avg_Daily_Screen_Time_hr[
+  sensitivity_data$Sleep_Status == "No poor sleep"
+]
+
+# Calculate updated sample sizes.
+sensitivity_n_poor_sleep <- length(
+  sensitivity_poor_sleep
+)
+
+sensitivity_n_no_poor_sleep <- length(
+  sensitivity_no_poor_sleep
+)
+
+# Display updated group sample sizes.
+cat(
+  
+  "\nSensitivity analysis - Poor sleep group:",
+  
+  sensitivity_n_poor_sleep,
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "Sensitivity analysis - No poor sleep group:",
+  
+  sensitivity_n_no_poor_sleep,
+  
+  "\n"
+  
+)
+
+# --------------------------------------------------------------
+# Repeat the statistical test using unique observations only.
+# --------------------------------------------------------------
+
+sensitivity_test_result <- t.test(
+  
+  x = sensitivity_poor_sleep,
+  
+  y = sensitivity_no_poor_sleep,
+  
+  alternative = "two.sided",
+  
+  mu = 0,
+  
+  paired = FALSE,
+  
+  var.equal = FALSE,
+  
+  conf.level = confidence_level
+  
+)
+
+# Display the sensitivity analysis test output.
+cat("\nSensitivity analysis Welch's t-test:\n")
+
+print(sensitivity_test_result)
+
+# Extract the sensitivity analysis p-value.
+sensitivity_p_value <- sensitivity_test_result$p.value
+
+# Calculate the updated mean difference.
+sensitivity_mean_difference <- (
+  
+  mean(sensitivity_poor_sleep) -
+    
+    mean(sensitivity_no_poor_sleep)
+  
+)
+
+# Calculate the updated standardised effect size.
+sensitivity_cohens_d <- calculate_cohens_d(
+  
+  sensitivity_poor_sleep,
+  
+  sensitivity_no_poor_sleep
+  
+)
+
+# Determine the sensitivity analysis hypothesis decision.
+if (sensitivity_p_value < alpha) {
+  
+  sensitivity_decision <- "Reject H0"
+  
+} else {
+  
+  sensitivity_decision <- "Do not reject H0"
+  
+}
+
+cat(
+  
+  "\nSensitivity analysis decision:",
+  
+  sensitivity_decision,
+  
+  "\n"
+  
+)
+
+# --------------------------------------------------------------
+# Compare results before and after excluding identical rows.
+# --------------------------------------------------------------
+
+sensitivity_comparison_table <- data.frame(
+  
+  Analysis_Type = c(
+    
+    "Primary analysis",
+    
+    "Sensitivity analysis"
+    
+  ),
+  
+  Total_Observations = c(
+    
+    original_sample_size,
+    
+    sensitivity_sample_size
+    
+  ),
+  
+  Poor_Sleep_Sample_Size = c(
+    
+    n_poor_sleep,
+    
+    sensitivity_n_poor_sleep
+    
+  ),
+  
+  No_Poor_Sleep_Sample_Size = c(
+    
+    n_no_poor_sleep,
+    
+    sensitivity_n_no_poor_sleep
+    
+  ),
+  
+  Mean_Difference_Hours = c(
+    
+    estimated_mean_difference,
+    
+    sensitivity_mean_difference
+    
+  ),
+  
+  T_Statistic = c(
+    
+    t_statistic,
+    
+    as.numeric(
+      sensitivity_test_result$statistic
+    )
+    
+  ),
+  
+  Degrees_Of_Freedom = c(
+    
+    degrees_of_freedom,
+    
+    as.numeric(
+      sensitivity_test_result$parameter
+    )
+    
+  ),
+  
+  P_Value = c(
+    
+    p_value,
+    
+    sensitivity_p_value
+    
+  ),
+  
+  Lower_Confidence_Interval = c(
+    
+    confidence_interval_lower,
+    
+    sensitivity_test_result$conf.int[1]
+    
+  ),
+  
+  Upper_Confidence_Interval = c(
+    
+    confidence_interval_upper,
+    
+    sensitivity_test_result$conf.int[2]
+    
+  ),
+  
+  Cohens_D = c(
+    
+    cohens_d,
+    
+    sensitivity_cohens_d
+    
+  ),
+  
+  Hypothesis_Decision = c(
+    
+    hypothesis_decision,
+    
+    sensitivity_decision
+    
+  )
+  
+)
+
+# Display the combined sensitivity analysis results.
+cat("\nPrimary and sensitivity analysis comparison:\n")
+
+print(
+  
+  sensitivity_comparison_table,
+  
+  row.names = FALSE
+  
+)
+
+# Export the sensitivity analysis results.
+write.csv(
+  
+  sensitivity_comparison_table,
+  
+  file = file.path(
+    
+    results_directory,
+    
+    "04_Sensitivity_Analysis.csv"
+    
+  ),
+  
+  row.names = FALSE
+  
+)
+
+# --------------------------------------------------------------
+# Determine whether the hypothesis testing decision changes.
+# --------------------------------------------------------------
+
+cat("\nRobustness assessment:\n")
+
+# Compare the decisions of both statistical tests.
+if (hypothesis_decision == sensitivity_decision) {
+  
+  cat(
+    
+    "The hypothesis testing decision remains unchanged",
+    
+    "after excluding identical observations.\n"
+    
+  )
+  
+  cat(
+    
+    "The statistical conclusion is robust to this",
+    
+    "specific preprocessing decision.\n"
+    
+  )
+  
+} else {
+  
+  cat(
+    
+    "The hypothesis testing decision changes after",
+    
+    "excluding identical observations.\n"
+    
+  )
+  
+  cat(
+    
+    "The influence of identical observations requires",
+    
+    "further investigation.\n"
+    
+  )
+  
+}
+
+# Calculate the absolute change in the estimated mean difference.
+absolute_mean_difference_change <- abs(
+  
+  estimated_mean_difference -
+    
+    sensitivity_mean_difference
+  
+)
+
+# Display the change in the estimated difference.
+cat(
+  
+  "\nAbsolute change in mean difference:",
+  
+  round(absolute_mean_difference_change, 4),
+  
+  "hours\n"
+  
+)
+
+# Convert the change to minutes.
+cat(
+  
+  "Absolute change in mean difference:",
+  
+  round(absolute_mean_difference_change * 60, 2),
+  
+  "minutes\n"
+  
+)
+
+cat("\nSensitivity analysis completed successfully.\n")
+
+# ==============================================================
+# SECTION 8: FINAL PROJECT SUMMARY
+# ==============================================================
+
+cat("\n")
+cat("====================================================\n")
+cat("FINAL PROJECT SUMMARY\n")
+cat("====================================================\n")
+
+# Display the total number of observations.
+cat(
+  
+  "\nTotal observations analysed:",
+  
+  nrow(analysis_data),
+  
+  "\n"
+  
+)
+
+# Display the group sample sizes.
+cat(
+  
+  "Poor sleep group sample size:",
+  
+  n_poor_sleep,
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "No poor sleep group sample size:",
+  
+  n_no_poor_sleep,
+  
+  "\n"
+  
+)
+
+# Display the estimated group means.
+cat(
+  
+  "\nMean screen time - Poor sleep:",
+  
+  round(mean_poor_sleep, 4),
+  
+  "hours\n"
+  
+)
+
+cat(
+  
+  "Mean screen time - No poor sleep:",
+  
+  round(mean_no_poor_sleep, 4),
+  
+  "hours\n"
+  
+)
+
+# Display the difference between the group means.
+cat(
+  
+  "Mean difference:",
+  
+  round(mean_difference_hours, 4),
+  
+  "hours\n"
+  
+)
+
+cat(
+  
+  "Mean difference:",
+  
+  round(mean_difference_minutes, 2),
+  
+  "minutes\n"
+  
+)
+
+# Display the main statistical test results.
+cat(
+  
+  "\nWelch t-statistic:",
+  
+  round(t_statistic, 4),
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "Degrees of freedom:",
+  
+  round(degrees_of_freedom, 4),
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "p-value:",
+  
+  format(
+    p_value,
+    scientific = TRUE,
+    digits = 8
+  ),
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "95% confidence interval:",
+  
+  round(confidence_interval_lower, 4),
+  
+  "to",
+  
+  round(confidence_interval_upper, 4),
+  
+  "hours\n"
+  
+)
+
+# Display the effect size.
+cat(
+  
+  "Cohen's d:",
+  
+  round(cohens_d, 4),
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "Effect size classification:",
+  
+  effect_size_interpretation,
+  
+  "\n"
+  
+)
+
+# Display the final hypothesis decision.
+cat(
+  
+  "\nFinal hypothesis decision:",
+  
+  hypothesis_decision,
+  
+  "\n"
+  
+)
+
+# Display the sensitivity analysis decision.
+cat(
+  
+  "Sensitivity analysis decision:",
+  
+  sensitivity_decision,
+  
+  "\n"
+  
+)
+
+# --------------------------------------------------------------
+# Verify that the expected output files exist.
+# --------------------------------------------------------------
+
+expected_output_files <- c(
+  
+  file.path(
+    results_directory,
+    "01_Data_Quality_Summary.csv"
+  ),
+  
+  file.path(
+    results_directory,
+    "02_Descriptive_Statistics.csv"
+  ),
+  
+  file.path(
+    results_directory,
+    "03_Welch_T_Test_Results.csv"
+  ),
+  
+  file.path(
+    results_directory,
+    "04_Sensitivity_Analysis.csv"
+  ),
+  
+  file.path(
+    visualisation_directory,
+    "01_Screen_Time_Boxplot.png"
+  ),
+  
+  file.path(
+    visualisation_directory,
+    "02_Screen_Time_Histogram.png"
+  ),
+  
+  file.path(
+    visualisation_directory,
+    "03_Normality_QQ_Plots.png"
+  ),
+  
+  file.path(
+    visualisation_directory,
+    "04_Mean_Screen_Time_Comparison.png"
+  )
+  
+)
+
+# Check whether each expected file exists.
+output_verification <- data.frame(
+  
+  Output_File = expected_output_files,
+  
+  File_Generated = file.exists(
+    expected_output_files
+  )
+  
+)
+
+# Display output verification results.
+cat("\nOutput file verification:\n")
+
+print(
+  
+  output_verification,
+  
+  row.names = FALSE
+  
+)
+
+# Stop execution if any expected output is missing.
+if (!all(output_verification$File_Generated)) {
+  
+  stop(
+    
+    "One or more expected output files were not generated."
+    
+  )
+  
+}
+
+cat("\nAll expected output files are available.\n")
