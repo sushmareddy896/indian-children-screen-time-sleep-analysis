@@ -406,3 +406,272 @@ write.csv(
 )
 
 cat("\nData quality assessment completed.\n")
+
+# ==============================================================
+# SECTION 3: DATA PREPROCESSING
+# ==============================================================
+
+cat("\n")
+cat("====================================================\n")
+cat("SECTION 3: DATA PREPROCESSING\n")
+cat("====================================================\n")
+
+# Create a separate working dataset.
+# This preserves the original data for reference.
+analysis_data <- screen_time_data
+
+# Define variables required for the primary analysis.
+required_analysis_variables <- c(
+  "Age",
+  "Avg_Daily_Screen_Time_hr",
+  "Health_Impacts"
+)
+
+# Check whether the required variables contain missing values.
+required_missing_values <- sum(
+  is.na(analysis_data[, required_analysis_variables])
+)
+
+# Stop execution if essential analytical data are missing.
+# The supplied dataset has no missing values in these variables.
+if (required_missing_values > 0) {
+  
+  stop(
+    "Required analysis variables contain missing values."
+  )
+  
+}
+
+# --------------------------------------------------------------
+# Convert categorical variables to appropriate R data types.
+# --------------------------------------------------------------
+
+# Gender is a nominal categorical variable.
+analysis_data$Gender <- factor(
+  analysis_data$Gender
+)
+
+# Primary device is a nominal categorical variable.
+analysis_data$Primary_Device <- factor(
+  analysis_data$Primary_Device
+)
+
+# Residential area is a nominal categorical variable.
+analysis_data$Urban_or_Rural <- factor(
+  analysis_data$Urban_or_Rural
+)
+
+# Recommended limit status is a binary categorical variable.
+analysis_data$Exceeded_Recommended_Limit <- factor(
+  analysis_data$Exceeded_Recommended_Limit
+)
+
+# Preserve Health_Impacts as character data because it
+# contains multiple health impacts within individual records.
+analysis_data$Health_Impacts <- as.character(
+  analysis_data$Health_Impacts
+)
+
+# Display the updated dataset structure.
+cat("\nUpdated dataset structure:\n")
+str(analysis_data)
+
+# --------------------------------------------------------------
+# Separate individual health impacts within each observation.
+# --------------------------------------------------------------
+
+# Remove unnecessary whitespace.
+health_impact_text <- trimws(
+  analysis_data$Health_Impacts
+)
+
+# Convert the text to lowercase.
+# This ensures matching is not affected by capitalisation.
+health_impact_text <- tolower(
+  health_impact_text
+)
+
+# Separate comma-delimited health impacts.
+health_impact_list <- strsplit(
+  health_impact_text,
+  split = ",",
+  fixed = TRUE
+)
+
+# Remove whitespace surrounding individual health impacts.
+health_impact_list <- lapply(
+  health_impact_list,
+  trimws
+)
+
+# Display examples of separated health impacts.
+cat("\nExamples of processed health impacts:\n")
+print(head(health_impact_list))
+
+# --------------------------------------------------------------
+# Create a binary indicator for recorded poor sleep.
+# --------------------------------------------------------------
+
+# Check each observation for the exact health impact
+# "poor sleep".
+#
+# Exact matching avoids incorrectly identifying unrelated text.
+
+poor_sleep_indicator <- vapply(
+  
+  health_impact_list,
+  
+  FUN = function(impacts) {
+    
+    "poor sleep" %in% impacts
+    
+  },
+  
+  FUN.VALUE = logical(1)
+  
+)
+
+# Convert the logical indicator into a numerical binary variable.
+#
+# 1 = Poor sleep recorded
+# 0 = Poor sleep not recorded
+
+analysis_data$Poor_Sleep <- as.integer(
+  poor_sleep_indicator
+)
+
+# Create descriptive group labels.
+analysis_data$Sleep_Status <- ifelse(
+  analysis_data$Poor_Sleep == 1,
+  "Poor sleep",
+  "No poor sleep"
+)
+
+# Convert the sleep status variable into a factor.
+#
+# Poor sleep is placed first so that the primary test reports
+# the mean difference as:
+# Mean poor sleep - Mean no poor sleep.
+
+analysis_data$Sleep_Status <- factor(
+  analysis_data$Sleep_Status,
+  levels = c(
+    "Poor sleep",
+    "No poor sleep"
+  )
+)
+
+# Display the original health impacts and derived variables.
+cat("\nExamples of derived sleep status:\n")
+
+print(
+  
+  head(
+    
+    analysis_data[, c(
+      "Health_Impacts",
+      "Poor_Sleep",
+      "Sleep_Status"
+    )],
+    
+    10
+    
+  )
+  
+)
+
+
+# --------------------------------------------------------------
+# Check the distribution of poor sleep status.
+# --------------------------------------------------------------
+
+sleep_status_frequency <- table(
+  analysis_data$Sleep_Status
+)
+
+# Display the number of observations in each group.
+cat("\nSleep status frequency:\n")
+print(sleep_status_frequency)
+
+# Calculate the percentage of observations in each group.
+sleep_status_percentage <- prop.table(
+  sleep_status_frequency
+) * 100
+
+cat("\nSleep status percentage:\n")
+print(round(sleep_status_percentage, 2))
+
+# Verify that both groups contain sufficient observations.
+if (any(sleep_status_frequency < 2)) {
+  
+  stop(
+    "Both sleep status groups must contain at least two observations."
+  )
+  
+}
+
+# Verify that preprocessing has not removed observations.
+stopifnot(
+  nrow(analysis_data) == nrow(raw_data)
+)
+
+# Verify that the derived binary variable is consistent
+# with the descriptive grouping variable.
+stopifnot(
+  all(
+    (analysis_data$Poor_Sleep == 1) ==
+      (analysis_data$Sleep_Status == "Poor sleep")
+  )
+)
+
+# Display a cross-tabulation to verify classification.
+cat("\nVerification of sleep status classification:\n")
+
+print(
+  table(
+    analysis_data$Health_Impacts,
+    analysis_data$Sleep_Status
+  )
+)
+
+
+# --------------------------------------------------------------
+# Extract the daily screen time values for both groups.
+# --------------------------------------------------------------
+
+# Group 1: Children with recorded poor sleep.
+poor_sleep_screen_time <- analysis_data$Avg_Daily_Screen_Time_hr[
+  analysis_data$Sleep_Status == "Poor sleep"
+]
+
+# Group 2: Children without recorded poor sleep.
+no_poor_sleep_screen_time <- analysis_data$Avg_Daily_Screen_Time_hr[
+  analysis_data$Sleep_Status == "No poor sleep"
+]
+
+# Calculate the sample size of each group.
+n_poor_sleep <- length(
+  poor_sleep_screen_time
+)
+
+n_no_poor_sleep <- length(
+  no_poor_sleep_screen_time
+)
+
+# Display the sample sizes.
+cat("\nPoor sleep sample size:", n_poor_sleep, "\n")
+
+cat(
+  "No poor sleep sample size:",
+  n_no_poor_sleep,
+  "\n"
+)
+
+# Verify that the two groups account for all observations.
+stopifnot(
+  n_poor_sleep + n_no_poor_sleep ==
+    nrow(analysis_data)
+)
+
+cat("\nData preprocessing completed successfully.\n")
+
