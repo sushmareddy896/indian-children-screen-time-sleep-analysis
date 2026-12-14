@@ -939,4 +939,971 @@ cat(
 
 cat("\nDescriptive statistical analysis completed.\n")
 
+# ==============================================================
+# SECTION 5: DATA VISUALISATION
+# ==============================================================
+
+cat("\n")
+cat("====================================================\n")
+cat("SECTION 5: DATA VISUALISATION\n")
+cat("====================================================\n")
+
+# Define consistent colours for both analytical groups.
+poor_sleep_colour <- "#D69243"
+
+no_poor_sleep_colour <- "#5486B8"
+
+# Combine colours in the same order as the factor levels.
+group_colours <- c(
+  poor_sleep_colour,
+  no_poor_sleep_colour
+)
+
+# Define the dimensions of the exported images.
+image_width <- 2400
+
+image_height <- 1800
+
+# Define image resolution in dots per inch.
+# 300 DPI is appropriate for academic reports.
+image_resolution <- 300
+
+# Define common group labels.
+group_labels <- c(
+  "Poor sleep",
+  "No poor sleep"
+)
+
+# --------------------------------------------------------------
+# FIGURE 1: Comparative boxplot
+# --------------------------------------------------------------
+
+# Define the output filename.
+boxplot_filename <- file.path(
+  visualisation_directory,
+  "01_Screen_Time_Boxplot.png"
+)
+
+# Open a PNG graphics device.
+png(
+  
+  filename = boxplot_filename,
+  
+  width = image_width,
+  
+  height = image_height,
+  
+  res = image_resolution
+  
+)
+
+# Configure the plot margins.
+par(
+  mar = c(5, 5, 5, 2)
+)
+
+# Generate the comparative boxplot.
+boxplot(
+  
+  Avg_Daily_Screen_Time_hr ~ Sleep_Status,
+  
+  data = analysis_data,
+  
+  # Main plot title.
+  main = "Daily Screen Time by Recorded Poor Sleep Status",
+  
+  # Horizontal axis label.
+  xlab = "Recorded sleep status",
+  
+  # Vertical axis label with measurement units.
+  ylab = "Average daily screen time (hours)",
+  
+  # Group-specific colours.
+  col = group_colours,
+  
+  # Border colour.
+  border = "grey30",
+  
+  # Display potential outliers.
+  outline = TRUE,
+  
+  # Define outlier appearance.
+  pch = 16,
+  
+  cex = 0.5,
+  
+  # Start the vertical scale at zero.
+  ylim = c(
+    0,
+    max(analysis_data$Avg_Daily_Screen_Time_hr) + 1
+  ),
+  
+  # Provide group labels and sample sizes.
+  names = c(
+    
+    paste0(
+      "Poor sleep\n(n = ",
+      n_poor_sleep,
+      ")"
+    ),
+    
+    paste0(
+      "No poor sleep\n(n = ",
+      n_no_poor_sleep,
+      ")"
+    )
+    
+  )
+  
+)
+
+# Add horizontal reference gridlines.
+abline(
+  h = seq(0, 14, by = 2),
+  col = "grey85",
+  lty = 3
+)
+
+# Add points indicating the mean screen time of each group.
+points(
+  
+  x = c(1, 2),
+  
+  y = c(
+    mean_poor_sleep,
+    mean_no_poor_sleep
+  ),
+  
+  pch = 18,
+  
+  col = "black",
+  
+  cex = 1.8
+  
+)
+
+# Add an informative legend.
+legend(
+  
+  "topright",
+  
+  legend = c(
+    "Poor sleep",
+    "No poor sleep",
+    "Group mean"
+  ),
+  
+  pch = c(15, 15, 18),
+  
+  col = c(
+    group_colours,
+    "black"
+  ),
+  
+  bty = "n",
+  
+  cex = 0.8
+  
+)
+
+# Close the graphics device and save the image.
+dev.off()
+
+# Confirm that the plot was generated.
+cat("\nFigure 1 generated:", boxplot_filename, "\n")
+
+# --------------------------------------------------------------
+# FIGURE 2: Grouped histogram
+# --------------------------------------------------------------
+
+# Define common histogram bin width in hours.
+histogram_bin_width <- 0.5
+
+# Calculate an appropriate upper boundary for both histograms.
+histogram_upper_limit <- ceiling(
+  
+  max(
+    analysis_data$Avg_Daily_Screen_Time_hr
+  ) / histogram_bin_width
+  
+) * histogram_bin_width
+
+# Define identical bin boundaries for both groups.
+histogram_breaks <- seq(
+  
+  from = 0,
+  
+  to = histogram_upper_limit,
+  
+  by = histogram_bin_width
+  
+)
+
+# Calculate histogram information for the poor sleep group.
+poor_sleep_histogram <- hist(
+  
+  poor_sleep_screen_time,
+  
+  breaks = histogram_breaks,
+  
+  plot = FALSE,
+  
+  include.lowest = TRUE
+  
+)
+
+# Calculate histogram information for the no poor sleep group.
+no_poor_sleep_histogram <- hist(
+  
+  no_poor_sleep_screen_time,
+  
+  breaks = histogram_breaks,
+  
+  plot = FALSE,
+  
+  include.lowest = TRUE
+  
+)
+
+# Calculate a shared vertical axis limit.
+maximum_histogram_density <- max(
+  
+  poor_sleep_histogram$density,
+  
+  no_poor_sleep_histogram$density
+  
+)
+
+# Define the output filename.
+histogram_filename <- file.path(
+  visualisation_directory,
+  "02_Screen_Time_Histogram.png"
+)
+
+# Open the PNG graphics device.
+png(
+  
+  filename = histogram_filename,
+  
+  width = image_width,
+  
+  height = image_height,
+  
+  res = image_resolution
+  
+)
+
+# Configure the margins.
+par(
+  mar = c(5, 5, 5, 2)
+)
+
+# Plot the poor sleep histogram.
+plot(
+  
+  poor_sleep_histogram,
+  
+  freq = FALSE,
+  
+  main = "Distribution of Daily Screen Time by Sleep Status",
+  
+  xlab = "Average daily screen time (hours)",
+  
+  ylab = "Probability density (per hour)",
+  
+  col = adjustcolor(
+    poor_sleep_colour,
+    alpha.f = 0.55
+  ),
+  
+  border = "white",
+  
+  xlim = c(
+    0,
+    histogram_upper_limit
+  ),
+  
+  ylim = c(
+    0,
+    maximum_histogram_density * 1.20
+  )
+  
+)
+
+# Overlay the histogram for children without recorded poor sleep.
+plot(
+  
+  no_poor_sleep_histogram,
+  
+  freq = FALSE,
+  
+  add = TRUE,
+  
+  col = adjustcolor(
+    no_poor_sleep_colour,
+    alpha.f = 0.55
+  ),
+  
+  border = "white"
+  
+)
+
+# Add a vertical line showing the poor sleep group mean.
+abline(
+  
+  v = mean_poor_sleep,
+  
+  col = poor_sleep_colour,
+  
+  lwd = 3,
+  
+  lty = 2
+  
+)
+
+# Add a vertical line showing the comparison group mean.
+abline(
+  
+  v = mean_no_poor_sleep,
+  
+  col = no_poor_sleep_colour,
+  
+  lwd = 3,
+  
+  lty = 2
+  
+)
+
+# Add a legend describing the distributions and mean lines.
+legend(
+  
+  "topright",
+  
+  legend = c(
+    "Poor sleep",
+    "No poor sleep",
+    "Poor sleep mean",
+    "No poor sleep mean"
+  ),
+  
+  col = c(
+    group_colours,
+    group_colours
+  ),
+  
+  pch = c(15, 15, NA, NA),
+  
+  lty = c(0, 0, 2, 2),
+  
+  lwd = 2,
+  
+  bty = "n",
+  
+  cex = 0.8
+  
+)
+
+# Save the histogram.
+dev.off()
+
+cat("\nFigure 2 generated:", histogram_filename, "\n")
+
+# --------------------------------------------------------------
+# FIGURE 3: Normal Q-Q plots
+# --------------------------------------------------------------
+
+# Define the output filename.
+qqplot_filename <- file.path(
+  visualisation_directory,
+  "03_Normality_QQ_Plots.png"
+)
+
+# Open a wider PNG graphics device for two plots.
+png(
+  
+  filename = qqplot_filename,
+  
+  width = 3000,
+  
+  height = 1500,
+  
+  res = image_resolution
+  
+)
+
+# Create a layout containing one row and two columns.
+par(
+  
+  mfrow = c(1, 2),
+  
+  mar = c(5, 5, 4, 2),
+  
+  oma = c(0, 0, 3, 0)
+  
+)
+
+# Generate a normal Q-Q plot for the poor sleep group.
+qqnorm(
+  
+  poor_sleep_screen_time,
+  
+  main = "Poor Sleep Group",
+  
+  xlab = "Theoretical normal quantiles",
+  
+  ylab = "Observed screen time (hours)",
+  
+  col = poor_sleep_colour,
+  
+  pch = 16,
+  
+  cex = 0.4
+  
+)
+
+# Add the theoretical normal reference line.
+qqline(
+  
+  poor_sleep_screen_time,
+  
+  col = "black",
+  
+  lwd = 2,
+  
+  lty = 2
+  
+)
+
+# Add a legend.
+legend(
+  
+  "topleft",
+  
+  legend = c(
+    "Observed values",
+    "Normal reference"
+  ),
+  
+  col = c(
+    poor_sleep_colour,
+    "black"
+  ),
+  
+  pch = c(16, NA),
+  
+  lty = c(0, 2),
+  
+  bty = "n",
+  
+  cex = 0.7
+  
+)
+
+# Generate a normal Q-Q plot for the no poor sleep group.
+qqnorm(
+  
+  no_poor_sleep_screen_time,
+  
+  main = "No Poor Sleep Group",
+  
+  xlab = "Theoretical normal quantiles",
+  
+  ylab = "Observed screen time (hours)",
+  
+  col = no_poor_sleep_colour,
+  
+  pch = 16,
+  
+  cex = 0.4
+  
+)
+
+# Add the theoretical normal reference line.
+qqline(
+  
+  no_poor_sleep_screen_time,
+  
+  col = "black",
+  
+  lwd = 2,
+  
+  lty = 2
+  
+)
+
+# Add a legend.
+legend(
+  
+  "topleft",
+  
+  legend = c(
+    "Observed values",
+    "Normal reference"
+  ),
+  
+  col = c(
+    no_poor_sleep_colour,
+    "black"
+  ),
+  
+  pch = c(16, NA),
+  
+  lty = c(0, 2),
+  
+  bty = "n",
+  
+  cex = 0.7
+  
+)
+
+# Add a shared title above both plots.
+mtext(
+  
+  "Normal Q-Q Plots of Daily Screen Time",
+  
+  outer = TRUE,
+  
+  cex = 1.3,
+  
+  font = 2
+  
+)
+
+# Save both plots into the same PNG file.
+dev.off()
+
+cat("\nFigure 3 generated:", qqplot_filename, "\n")
+
+# --------------------------------------------------------------
+# Calculate confidence intervals for individual group means.
+# --------------------------------------------------------------
+
+calculate_mean_confidence_interval <- function(
+    values,
+    conf_level = 0.95
+) {
+  
+  # Calculate sample size.
+  sample_size <- length(values)
+  
+  # Calculate the group mean.
+  sample_mean <- mean(values)
+  
+  # Calculate the group standard deviation.
+  sample_sd <- sd(values)
+  
+  # Calculate standard error.
+  standard_error <- sample_sd / sqrt(sample_size)
+  
+  # Calculate the critical t-value.
+  critical_t_value <- qt(
+    
+    p = (1 + conf_level) / 2,
+    
+    df = sample_size - 1
+    
+  )
+  
+  # Calculate margin of error.
+  margin_of_error <- critical_t_value * standard_error
+  
+  # Calculate the lower confidence limit.
+  lower_limit <- sample_mean - margin_of_error
+  
+  # Calculate the upper confidence limit.
+  upper_limit <- sample_mean + margin_of_error
+  
+  # Return the calculated information.
+  return(
+    
+    data.frame(
+      
+      Mean = sample_mean,
+      
+      Lower_CI = lower_limit,
+      
+      Upper_CI = upper_limit
+      
+    )
+    
+  )
+  
+}
+
+# Calculate the confidence interval for the poor sleep group.
+poor_sleep_ci <- calculate_mean_confidence_interval(
+  poor_sleep_screen_time,
+  confidence_level
+)
+
+# Calculate the confidence interval for the comparison group.
+no_poor_sleep_ci <- calculate_mean_confidence_interval(
+  no_poor_sleep_screen_time,
+  confidence_level
+)
+
+# Combine the confidence interval information.
+mean_comparison_data <- rbind(
+  
+  data.frame(
+    Sleep_Status = "Poor sleep",
+    poor_sleep_ci
+  ),
+  
+  data.frame(
+    Sleep_Status = "No poor sleep",
+    no_poor_sleep_ci
+  )
+  
+)
+
+cat("\nGroup mean confidence intervals:\n")
+print(mean_comparison_data)
+
+# --------------------------------------------------------------
+# FIGURE 4: Group mean comparison with 95% confidence intervals
+# --------------------------------------------------------------
+
+# Define the output filename.
+mean_comparison_filename <- file.path(
+  
+  visualisation_directory,
+  
+  "04_Mean_Screen_Time_Comparison.png"
+  
+)
+
+# Open a PNG graphics device.
+png(
+  
+  filename = mean_comparison_filename,
+  
+  width = image_width,
+  
+  height = image_height,
+  
+  res = image_resolution
+  
+)
+
+# Configure the margins.
+par(
+  mar = c(5, 5, 5, 2)
+)
+
+# Define horizontal positions for the two groups.
+group_positions <- c(1, 2)
+
+# Generate the main plot containing both group means.
+plot(
+  
+  x = group_positions,
+  
+  y = mean_comparison_data$Mean,
+  
+  main = "Mean Daily Screen Time with 95% Confidence Intervals",
+  
+  xlab = "Recorded sleep status",
+  
+  ylab = "Mean daily screen time (hours)",
+  
+  xlim = c(0.5, 2.5),
+  
+  ylim = c(
+    0,
+    max(mean_comparison_data$Upper_CI) + 0.7
+  ),
+  
+  xaxt = "n",
+  
+  pch = 19,
+  
+  cex = 2,
+  
+  col = group_colours
+  
+)
+
+# Add descriptive horizontal axis labels.
+axis(
+  
+  side = 1,
+  
+  at = group_positions,
+  
+  labels = group_labels
+  
+)
+
+# Add light horizontal reference gridlines.
+abline(
+  
+  h = seq(0, 6, by = 1),
+  
+  col = "grey85",
+  
+  lty = 3
+  
+)
+
+# Add vertical confidence interval error bars.
+arrows(
+  
+  x0 = group_positions,
+  
+  y0 = mean_comparison_data$Lower_CI,
+  
+  x1 = group_positions,
+  
+  y1 = mean_comparison_data$Upper_CI,
+  
+  angle = 90,
+  
+  code = 3,
+  
+  length = 0.10,
+  
+  lwd = 3,
+  
+  col = group_colours
+  
+)
+
+# Add the numerical group means above each point.
+text(
+  
+  x = group_positions,
+  
+  y = mean_comparison_data$Upper_CI + 0.2,
+  
+  labels = paste0(
+    round(mean_comparison_data$Mean, 2),
+    " hours"
+  ),
+  
+  cex = 1
+  
+)
+
+# Add a legend.
+legend(
+  
+  "bottomright",
+  
+  legend = c(
+    "Poor sleep mean",
+    "No poor sleep mean",
+    "95% confidence interval"
+  ),
+  
+  col = c(
+    group_colours,
+    "black"
+  ),
+  
+  pch = c(19, 19, NA),
+  
+  lty = c(0, 0, 1),
+  
+  bty = "n",
+  
+  cex = 0.8
+  
+)
+
+# Save the mean comparison figure.
+dev.off()
+
+cat(
+  "\nFigure 4 generated:",
+  mean_comparison_filename,
+  "\n"
+)
+
+# --------------------------------------------------------------
+# Identify potential outliers using the IQR method.
+# --------------------------------------------------------------
+
+identify_outliers <- function(values) {
+  
+  # Calculate the first quartile.
+  q1 <- quantile(
+    values,
+    0.25,
+    names = FALSE
+  )
+  
+  # Calculate the third quartile.
+  q3 <- quantile(
+    values,
+    0.75,
+    names = FALSE
+  )
+  
+  # Calculate the interquartile range.
+  iqr_value <- q3 - q1
+  
+  # Calculate lower and upper outlier boundaries.
+  lower_boundary <- q1 - (1.5 * iqr_value)
+  
+  upper_boundary <- q3 + (1.5 * iqr_value)
+  
+  # Identify values outside the boundaries.
+  outlier_values <- values[
+    values < lower_boundary |
+      values > upper_boundary
+  ]
+  
+  # Return a summary of the potential outliers.
+  return(
+    
+    data.frame(
+      
+      Lower_Boundary = lower_boundary,
+      
+      Upper_Boundary = upper_boundary,
+      
+      Potential_Outliers = length(outlier_values),
+      
+      Outlier_Percentage = (
+        length(outlier_values) / length(values)
+      ) * 100
+      
+    )
+    
+  )
+  
+}
+
+# Calculate potential outliers for both groups.
+poor_sleep_outliers <- identify_outliers(
+  poor_sleep_screen_time
+)
+
+no_poor_sleep_outliers <- identify_outliers(
+  no_poor_sleep_screen_time
+)
+
+# Combine the outlier assessment results.
+outlier_summary <- rbind(
+  
+  data.frame(
+    Sleep_Status = "Poor sleep",
+    poor_sleep_outliers
+  ),
+  
+  data.frame(
+    Sleep_Status = "No poor sleep",
+    no_poor_sleep_outliers
+  )
+  
+)
+
+cat("\nPotential outlier assessment:\n")
+print(outlier_summary, row.names = FALSE)
+
+# --------------------------------------------------------------
+# Assess the assumptions relevant to Welch's t-test.
+# --------------------------------------------------------------
+
+cat("\nStatistical assumption assessment:\n")
+
+# Assumption 1: Numerical dependent variable.
+cat(
+  
+  "Numerical dependent variable:",
+  
+  is.numeric(
+    analysis_data$Avg_Daily_Screen_Time_hr
+  ),
+  
+  "\n"
+  
+)
+
+# Assumption 2: Two non-overlapping comparison groups.
+cat(
+  
+  "Number of sleep status groups:",
+  
+  nlevels(analysis_data$Sleep_Status),
+  
+  "\n"
+  
+)
+
+# Assumption 3: Independence.
+# Independence cannot be established through the CSV alone.
+cat(
+  
+  "Independence: assumed but cannot be verified",
+  
+  "without participant and sampling documentation.\n"
+  
+)
+
+# Assumption 4: Distribution of the sample means.
+# Large group sample sizes support approximate normality
+# of the sampling distributions under suitable conditions.
+cat("\nGroup sample sizes:\n")
+print(table(analysis_data$Sleep_Status))
+
+# Assumption 5: Comparison of group variances.
+# Welch's t-test does not require equal population variances.
+variance_poor_sleep <- var(
+  poor_sleep_screen_time
+)
+
+variance_no_poor_sleep <- var(
+  no_poor_sleep_screen_time
+)
+
+# Display sample variances.
+cat(
+  
+  "\nPoor sleep group variance:",
+  
+  round(variance_poor_sleep, 4),
+  
+  "\n"
+  
+)
+
+cat(
+  
+  "No poor sleep group variance:",
+  
+  round(variance_no_poor_sleep, 4),
+  
+  "\n"
+  
+)
+
+# Calculate the ratio of the larger variance to the smaller.
+variance_ratio <- max(
+  
+  variance_poor_sleep,
+  
+  variance_no_poor_sleep
+  
+) / min(
+  
+  variance_poor_sleep,
+  
+  variance_no_poor_sleep
+  
+)
+
+cat(
+  
+  "Larger-to-smaller sample variance ratio:",
+  
+  round(variance_ratio, 4),
+  
+  "\n"
+  
+)
+
+cat("\nVisualisation and assumption assessment completed.\n")
+
 
