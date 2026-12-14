@@ -1,296 +1,87 @@
+
 # ==============================================================
 # PROJECT: Indian Children's Screen Time and Sleep Analysis
 # MODULE: 7COM1079
 # FILE: Analysis.R
-# LANGUAGE: R
 # DATASET: Indian_Kids_Screen_Time.csv
-# ==============================================================
-
-# PROJECT AIM:
-# Investigate whether daily screen time differs significantly
-# between children with and without recorded poor sleep.
-
-# RESEARCH QUESTION:
+#
+# Research Question:
 # Is there a statistically significant difference in mean daily
 # screen time between Indian children aged 8-18 years with
 # and without recorded poor sleep?
+#
+# H0: Mean daily screen time is equal between both groups.
+# H1: Mean daily screen time differs between both groups.
+#
+# Statistical Method: Welch's independent samples t-test
+# ==============================================================
+
 
 # ==============================================================
-# SECTION 1: PROJECT INITIALISATION
+# SECTION 1: PROJECT INITIALISATION AND DATA IMPORT
 # ==============================================================
 
-# Configure the number of digits displayed in numerical outputs.
-options(digits = 6)
+options(digits = 6, width = 120)
 
-# Prevent excessive wrapping of console output.
-options(width = 100)
-
-# Define the significance level for hypothesis testing.
 alpha <- 0.05
-
-# Define the confidence level.
 confidence_level <- 0.95
 
-# Print a project startup message.
-cat("\n")
-cat("====================================================\n")
-cat("INDIAN CHILDREN'S SCREEN TIME AND SLEEP ANALYSIS\n")
-cat("====================================================\n")
-
-# Display the date and time of execution.
-cat("Execution date:", format(Sys.time()), "\n")
-
-# Display the installed R version.
-cat("R version:", R.version.string, "\n")
-
-# Display the selected significance and confidence levels.
-cat("Significance level:", alpha, "\n")
-cat("Confidence level:", confidence_level, "\n")
-
-# --------------------------------------------------------------
-# Define the input dataset filename.
-# --------------------------------------------------------------
-
 dataset_filename <- "Indian_Kids_Screen_Time.csv"
-
-# Define the output directory for statistical results.
 results_directory <- "Results"
-
-# Define the output directory for graphs.
 visualisation_directory <- "Visualisations"
 
-# Check whether the Results directory already exists.
-# Create it only if it does not exist.
-if (!dir.exists(results_directory)) {
-  dir.create(results_directory)
-}
+# Create output directories.
+dir.create(results_directory, showWarnings = FALSE)
+dir.create(visualisation_directory, showWarnings = FALSE)
 
-# Create the Visualisations directory if required.
-if (!dir.exists(visualisation_directory)) {
-  dir.create(visualisation_directory)
-}
-
-# Verify that the dataset exists in the working directory.
-# Stop execution with an informative message if it is missing.
+# Import the original dataset, preserving "None" as a valid value.
 if (!file.exists(dataset_filename)) {
-  stop(
-    "Dataset not found. Check the filename and working directory."
-  )
+  stop("Dataset not found. Check the working directory.")
 }
-
-# Confirm the dataset has been located successfully.
-cat("\nDataset located successfully.\n")
-
-# --------------------------------------------------------------
-# Import the CSV dataset into R.
-# --------------------------------------------------------------
 
 screen_time_data <- read.csv(
-  file = dataset_filename,
-  header = TRUE,
+  dataset_filename,
   stringsAsFactors = FALSE,
   na.strings = c("", "NA"),
   strip.white = TRUE
 )
 
-# Preserve the original imported dataset.
-# Subsequent preprocessing will use a separate data frame.
-raw_data <- screen_time_data
+cat("\nSECTION 1: DATA IMPORT\n")
 
-# Display a successful import message.
-cat("\nDataset imported successfully.\n")
+cat("Total observations:", nrow(screen_time_data), "\n")
+cat("Total variables:", ncol(screen_time_data), "\n")
 
-# Display the first six observations.
-cat("\nFirst six observations:\n")
 print(head(screen_time_data))
+str(screen_time_data)
 
-# Display the final six observations.
-cat("\nLast six observations:\n")
-print(tail(screen_time_data))
-
-# Display the dimensions of the dataset.
-cat("\nDataset dimensions:\n")
-print(dim(screen_time_data))
-
-# Calculate the number of observations.
-total_observations <- nrow(screen_time_data)
-
-# Calculate the number of variables.
-total_variables <- ncol(screen_time_data)
-
-# Display the calculated dataset dimensions.
-cat("\nTotal observations:", total_observations, "\n")
-cat("Total variables:", total_variables, "\n")
 
 # ==============================================================
 # SECTION 2: DATA QUALITY ASSESSMENT
 # ==============================================================
 
-# Display all variable names.
-cat("\nVariable names:\n")
-print(names(screen_time_data))
+cat("\nSECTION 2: DATA QUALITY ASSESSMENT\n")
 
-# Display the structure and data types of the dataset.
-cat("\nDataset structure:\n")
-str(screen_time_data)
-
-# Generate an initial statistical summary.
-cat("\nInitial dataset summary:\n")
-print(summary(screen_time_data))
-
-# Identify the data type of every variable.
-variable_types <- sapply(
-  screen_time_data,
-  class
-)
-
-# Display variable data types.
-cat("\nVariable data types:\n")
-print(variable_types)
-
-# --------------------------------------------------------------
-# Verify that all expected variables exist.
-# --------------------------------------------------------------
-
-expected_variables <- c(
+# Validate variables required for the research question.
+required_variables <- c(
   "Age",
-  "Gender",
   "Avg_Daily_Screen_Time_hr",
-  "Primary_Device",
-  "Exceeded_Recommended_Limit",
-  "Educational_to_Recreational_Ratio",
-  "Health_Impacts",
-  "Urban_or_Rural"
+  "Health_Impacts"
 )
 
-# Identify expected columns that are absent.
-missing_variables <- setdiff(
-  expected_variables,
-  names(screen_time_data)
-)
-
-# Stop execution if required columns are missing.
-if (length(missing_variables) > 0) {
-  
-  stop(
-    paste(
-      "Missing dataset variables:",
-      paste(missing_variables, collapse = ", ")
-    )
-  )
-  
+if (!all(required_variables %in% names(screen_time_data))) {
+  stop("Required dataset variables are missing.")
 }
 
-# Confirm that the dataset contains observations.
-if (nrow(screen_time_data) == 0) {
-  stop("The imported dataset contains no observations.")
+if (nrow(screen_time_data) == 0 ||
+    !is.numeric(screen_time_data$Age) ||
+    !is.numeric(screen_time_data$Avg_Daily_Screen_Time_hr)) {
+  stop("Invalid dataset structure.")
 }
 
-# Confirm the dataset schema is valid.
-cat("\nDataset schema validation passed.\n")
+# Assess missing values and identical observations.
+missing_values <- colSums(is.na(screen_time_data))
+duplicate_count <- sum(duplicated(screen_time_data))
 
-# --------------------------------------------------------------
-# Identify missing values.
-# --------------------------------------------------------------
-
-# Calculate missing values for every variable.
-missing_value_counts <- colSums(
-  is.na(screen_time_data)
-)
-
-# Display missing values by variable.
-cat("\nMissing values by variable:\n")
-print(missing_value_counts)
-
-# Calculate the total number of missing values.
-total_missing_values <- sum(
-  missing_value_counts
-)
-
-# Calculate the percentage of missing cells.
-missing_value_percentage <- (
-  total_missing_values /
-    (nrow(screen_time_data) * ncol(screen_time_data))
-) * 100
-
-# Display the missing data summary.
-cat("\nTotal missing values:", total_missing_values, "\n")
-
-cat(
-  "Percentage of missing cells:",
-  round(missing_value_percentage, 2),
-  "%\n"
-)
-
-# Identify rows containing at least one missing value.
-incomplete_rows <- sum(
-  !complete.cases(screen_time_data)
-)
-
-cat(
-  "Rows containing missing values:",
-  incomplete_rows,
-  "\n"
-)
-
-# --------------------------------------------------------------
-# Identify potentially duplicate observations.
-# --------------------------------------------------------------
-
-# Identify rows identical to an earlier observation.
-duplicate_indicator <- duplicated(
-  screen_time_data
-)
-
-# Calculate the number of identical rows.
-duplicate_count <- sum(
-  duplicate_indicator
-)
-
-# Calculate their percentage.
-duplicate_percentage <- (
-  duplicate_count / nrow(screen_time_data)
-) * 100
-
-# Display duplicate-record information.
-cat("\nIdentical rows:", duplicate_count, "\n")
-
-cat(
-  "Percentage of identical rows:",
-  round(duplicate_percentage, 2),
-  "%\n"
-)
-
-# Extract identical observations for inspection.
-duplicate_records <- screen_time_data[
-  duplicate_indicator,
-]
-
-# Display examples if identical observations exist.
-if (duplicate_count > 0) {
-  
-  cat("\nExamples of identical observations:\n")
-  
-  print(head(duplicate_records))
-  
-}
-
-# --------------------------------------------------------------
-# Validate age and daily screen time.
-# --------------------------------------------------------------
-
-# Verify that Age is stored as a numerical variable.
-if (!is.numeric(screen_time_data$Age)) {
-  stop("Age must be numerical.")
-}
-
-# Verify that daily screen time is numerical.
-if (!is.numeric(screen_time_data$Avg_Daily_Screen_Time_hr)) {
-  stop("Average daily screen time must be numerical.")
-}
-
-# Identify invalid age values.
-# The dataset is intended to represent ages 8-18 years.
 invalid_age_count <- sum(
   screen_time_data$Age < 8 |
     screen_time_data$Age > 18 |
@@ -298,8 +89,6 @@ invalid_age_count <- sum(
   na.rm = TRUE
 )
 
-# Identify invalid screen time values.
-# Daily screen time must be between 0 and 24 hours.
 invalid_screen_time_count <- sum(
   screen_time_data$Avg_Daily_Screen_Time_hr < 0 |
     screen_time_data$Avg_Daily_Screen_Time_hr > 24 |
@@ -307,68 +96,11 @@ invalid_screen_time_count <- sum(
   na.rm = TRUE
 )
 
-# Display validation results.
-cat("\nInvalid age values:", invalid_age_count, "\n")
+print(missing_values)
+print(summary(screen_time_data))
 
-cat(
-  "Invalid screen time values:",
-  invalid_screen_time_count,
-  "\n"
-)
-
-# Stop execution if invalid numerical values are identified.
-if (invalid_age_count > 0 ||
-    invalid_screen_time_count > 0) {
-  
-  stop("Invalid numerical values detected. Review the dataset.")
-  
-}
-
-# Display observed age limits.
-cat("\nObserved age range:\n")
-print(range(screen_time_data$Age, na.rm = TRUE))
-
-# Display observed screen time limits.
-cat("\nObserved daily screen time range:\n")
-
-print(
-  range(
-    screen_time_data$Avg_Daily_Screen_Time_hr,
-    na.rm = TRUE
-  )
-)
-
-# --------------------------------------------------------------
-# Explore the recorded categorical values.
-# --------------------------------------------------------------
-
-cat("\nGender distribution:\n")
-print(table(screen_time_data$Gender, useNA = "ifany"))
-
-cat("\nPrimary device distribution:\n")
-print(table(screen_time_data$Primary_Device, useNA = "ifany"))
-
-cat("\nResidential area distribution:\n")
-print(table(screen_time_data$Urban_or_Rural, useNA = "ifany"))
-
-cat("\nRecommended screen time limit status:\n")
-
-print(
-  table(
-    screen_time_data$Exceeded_Recommended_Limit,
-    useNA = "ifany"
-  )
-)
-
-cat("\nRecorded health impact combinations:\n")
-print(table(screen_time_data$Health_Impacts, useNA = "ifany"))
-
-# --------------------------------------------------------------
-# Create a structured data quality summary.
-# --------------------------------------------------------------
-
+# Summarise data quality.
 data_quality_summary <- data.frame(
-  
   Quality_Check = c(
     "Total observations",
     "Total variables",
@@ -378,255 +110,101 @@ data_quality_summary <- data.frame(
     "Invalid age values",
     "Invalid screen time values"
   ),
-  
   Result = c(
-    total_observations,
-    total_variables,
-    total_missing_values,
-    incomplete_rows,
+    nrow(screen_time_data),
+    ncol(screen_time_data),
+    sum(missing_values),
+    sum(!complete.cases(screen_time_data)),
     duplicate_count,
     invalid_age_count,
     invalid_screen_time_count
   )
-  
 )
 
-# Display the quality assessment table.
-cat("\nData quality summary:\n")
 print(data_quality_summary, row.names = FALSE)
 
-# Export the table as a CSV file.
 write.csv(
   data_quality_summary,
-  file = file.path(
-    results_directory,
-    "01_Data_Quality_Summary.csv"
-  ),
+  file.path(results_directory, "01_Data_Quality_Summary.csv"),
   row.names = FALSE
 )
 
-cat("\nData quality assessment completed.\n")
+# Stop if essential analytical variables contain invalid data.
+if (anyNA(screen_time_data[, required_variables]) ||
+    invalid_age_count > 0 ||
+    invalid_screen_time_count > 0) {
+  stop("Missing or invalid analytical values require investigation.")
+}
+
 
 # ==============================================================
 # SECTION 3: DATA PREPROCESSING
 # ==============================================================
 
-cat("\n")
-cat("====================================================\n")
-cat("SECTION 3: DATA PREPROCESSING\n")
-cat("====================================================\n")
+cat("\nSECTION 3: DATA PREPROCESSING\n")
 
-# Create a separate working dataset.
-# This preserves the original data for reference.
 analysis_data <- screen_time_data
 
-# Define variables required for the primary analysis.
-required_analysis_variables <- c(
-  "Age",
-  "Avg_Daily_Screen_Time_hr",
-  "Health_Impacts"
+# Convert available categorical variables into factors.
+categorical_variables <- intersect(
+  c(
+    "Gender",
+    "Primary_Device",
+    "Urban_or_Rural",
+    "Exceeded_Recommended_Limit"
+  ),
+  names(analysis_data)
 )
 
-# Check whether the required variables contain missing values.
-required_missing_values <- sum(
-  is.na(analysis_data[, required_analysis_variables])
+analysis_data[categorical_variables] <- lapply(
+  analysis_data[categorical_variables],
+  factor
 )
 
-# Stop execution if essential analytical data are missing.
-# The supplied dataset has no missing values in these variables.
-if (required_missing_values > 0) {
-  
-  stop(
-    "Required analysis variables contain missing values."
-  )
-  
-}
-
-# --------------------------------------------------------------
-# Convert categorical variables to appropriate R data types.
-# --------------------------------------------------------------
-
-# Gender is a nominal categorical variable.
-analysis_data$Gender <- factor(
-  analysis_data$Gender
-)
-
-# Primary device is a nominal categorical variable.
-analysis_data$Primary_Device <- factor(
-  analysis_data$Primary_Device
-)
-
-# Residential area is a nominal categorical variable.
-analysis_data$Urban_or_Rural <- factor(
-  analysis_data$Urban_or_Rural
-)
-
-# Recommended limit status is a binary categorical variable.
-analysis_data$Exceeded_Recommended_Limit <- factor(
-  analysis_data$Exceeded_Recommended_Limit
-)
-
-# Preserve Health_Impacts as character data because it
-# contains multiple health impacts within individual records.
-analysis_data$Health_Impacts <- as.character(
-  analysis_data$Health_Impacts
-)
-
-# Display the updated dataset structure.
-cat("\nUpdated dataset structure:\n")
-str(analysis_data)
-
-# --------------------------------------------------------------
-# Separate individual health impacts within each observation.
-# --------------------------------------------------------------
-
-# Remove unnecessary whitespace.
-health_impact_text <- trimws(
-  analysis_data$Health_Impacts
-)
-
-# Convert the text to lowercase.
-# This ensures matching is not affected by capitalisation.
-health_impact_text <- tolower(
-  health_impact_text
-)
-
-# Separate comma-delimited health impacts.
+# Separate multiple health impacts and identify exact matches.
 health_impact_list <- strsplit(
-  health_impact_text,
+  tolower(trimws(analysis_data$Health_Impacts)),
   split = ",",
   fixed = TRUE
 )
 
-# Remove whitespace surrounding individual health impacts.
-health_impact_list <- lapply(
-  health_impact_list,
-  trimws
-)
-
-# Display examples of separated health impacts.
-cat("\nExamples of processed health impacts:\n")
-print(head(health_impact_list))
-
-# --------------------------------------------------------------
-# Create a binary indicator for recorded poor sleep.
-# --------------------------------------------------------------
-
-# Check each observation for the exact health impact
-# "poor sleep".
-#
-# Exact matching avoids incorrectly identifying unrelated text.
-
-poor_sleep_indicator <- vapply(
-  
-  health_impact_list,
-  
-  FUN = function(impacts) {
-    
-    "poor sleep" %in% impacts
-    
-  },
-  
-  FUN.VALUE = logical(1)
-  
-)
-
-# Convert the logical indicator into a numerical binary variable.
-#
-# 1 = Poor sleep recorded
-# 0 = Poor sleep not recorded
+health_impact_list <- lapply(health_impact_list, trimws)
 
 analysis_data$Poor_Sleep <- as.integer(
-  poor_sleep_indicator
+  vapply(
+    health_impact_list,
+    function(impacts) "poor sleep" %in% impacts,
+    logical(1)
+  )
 )
 
-# Create descriptive group labels.
-analysis_data$Sleep_Status <- ifelse(
-  analysis_data$Poor_Sleep == 1,
-  "Poor sleep",
-  "No poor sleep"
-)
-
-# Convert the sleep status variable into a factor.
-#
-# Poor sleep is placed first so that the primary test reports
-# the mean difference as:
-# Mean poor sleep - Mean no poor sleep.
+# Create two mutually exclusive sleep status groups.
+group_labels <- c("Poor sleep", "No poor sleep")
 
 analysis_data$Sleep_Status <- factor(
-  analysis_data$Sleep_Status,
-  levels = c(
+  ifelse(
+    analysis_data$Poor_Sleep == 1,
     "Poor sleep",
     "No poor sleep"
+  ),
+  levels = group_labels
+)
+
+# Examine group frequencies and percentages.
+sleep_status_frequency <- table(analysis_data$Sleep_Status)
+
+sleep_status_summary <- data.frame(
+  Sleep_Status = names(sleep_status_frequency),
+  Frequency = as.integer(sleep_status_frequency),
+  Percentage = round(
+    as.numeric(prop.table(sleep_status_frequency)) * 100,
+    2
   )
 )
 
-# Display the original health impacts and derived variables.
-cat("\nExamples of derived sleep status:\n")
+print(sleep_status_summary, row.names = FALSE)
 
-print(
-  
-  head(
-    
-    analysis_data[, c(
-      "Health_Impacts",
-      "Poor_Sleep",
-      "Sleep_Status"
-    )],
-    
-    10
-    
-  )
-  
-)
-
-
-# --------------------------------------------------------------
-# Check the distribution of poor sleep status.
-# --------------------------------------------------------------
-
-sleep_status_frequency <- table(
-  analysis_data$Sleep_Status
-)
-
-# Display the number of observations in each group.
-cat("\nSleep status frequency:\n")
-print(sleep_status_frequency)
-
-# Calculate the percentage of observations in each group.
-sleep_status_percentage <- prop.table(
-  sleep_status_frequency
-) * 100
-
-cat("\nSleep status percentage:\n")
-print(round(sleep_status_percentage, 2))
-
-# Verify that both groups contain sufficient observations.
-if (any(sleep_status_frequency < 2)) {
-  
-  stop(
-    "Both sleep status groups must contain at least two observations."
-  )
-  
-}
-
-# Verify that preprocessing has not removed observations.
-stopifnot(
-  nrow(analysis_data) == nrow(raw_data)
-)
-
-# Verify that the derived binary variable is consistent
-# with the descriptive grouping variable.
-stopifnot(
-  all(
-    (analysis_data$Poor_Sleep == 1) ==
-      (analysis_data$Sleep_Status == "Poor sleep")
-  )
-)
-
-# Display a cross-tabulation to verify classification.
-cat("\nVerification of sleep status classification:\n")
-
+# Verify classification against original health impact responses.
 print(
   table(
     analysis_data$Health_Impacts,
@@ -634,1910 +212,544 @@ print(
   )
 )
 
-
-# --------------------------------------------------------------
-# Extract the daily screen time values for both groups.
-# --------------------------------------------------------------
-
-# Group 1: Children with recorded poor sleep.
-poor_sleep_screen_time <- analysis_data$Avg_Daily_Screen_Time_hr[
+# Extract screen time values for both comparison groups.
+poor_sleep <- analysis_data$Avg_Daily_Screen_Time_hr[
   analysis_data$Sleep_Status == "Poor sleep"
 ]
 
-# Group 2: Children without recorded poor sleep.
-no_poor_sleep_screen_time <- analysis_data$Avg_Daily_Screen_Time_hr[
+no_poor_sleep <- analysis_data$Avg_Daily_Screen_Time_hr[
   analysis_data$Sleep_Status == "No poor sleep"
 ]
 
-# Calculate the sample size of each group.
-n_poor_sleep <- length(
-  poor_sleep_screen_time
+if (length(poor_sleep) < 2 || length(no_poor_sleep) < 2) {
+  stop("Insufficient observations in one or both groups.")
+}
+
+screen_time_groups <- list(
+  "Poor sleep" = poor_sleep,
+  "No poor sleep" = no_poor_sleep
 )
 
-n_no_poor_sleep <- length(
-  no_poor_sleep_screen_time
-)
+group_sizes <- sapply(screen_time_groups, length)
+group_means <- sapply(screen_time_groups, mean)
+group_variances <- sapply(screen_time_groups, var)
 
-# Display the sample sizes.
-cat("\nPoor sleep sample size:", n_poor_sleep, "\n")
-
-cat(
-  "No poor sleep sample size:",
-  n_no_poor_sleep,
-  "\n"
-)
-
-# Verify that the two groups account for all observations.
-stopifnot(
-  n_poor_sleep + n_no_poor_sleep ==
-    nrow(analysis_data)
-)
-
-cat("\nData preprocessing completed successfully.\n")
 
 # ==============================================================
 # SECTION 4: DESCRIPTIVE STATISTICAL ANALYSIS
 # ==============================================================
 
-cat("\n")
-cat("====================================================\n")
-cat("SECTION 4: DESCRIPTIVE STATISTICS\n")
-cat("====================================================\n")
+cat("\nSECTION 4: DESCRIPTIVE STATISTICS\n")
 
-# Calculate the average age of all observations.
-overall_mean_age <- mean(
-  analysis_data$Age
-)
-
-# Calculate the overall mean daily screen time.
-overall_mean_screen_time <- mean(
-  analysis_data$Avg_Daily_Screen_Time_hr
-)
-
-# Calculate the overall median daily screen time.
-overall_median_screen_time <- median(
-  analysis_data$Avg_Daily_Screen_Time_hr
-)
-
-# Calculate the overall standard deviation.
-overall_sd_screen_time <- sd(
-  analysis_data$Avg_Daily_Screen_Time_hr
-)
-
-# Display overall descriptive statistics.
-cat("\nOverall descriptive statistics:\n")
-
-cat(
-  "Mean age:",
-  round(overall_mean_age, 2),
-  "years\n"
-)
-
-cat(
-  "Mean daily screen time:",
-  round(overall_mean_screen_time, 2),
-  "hours\n"
-)
-
-cat(
-  "Median daily screen time:",
-  round(overall_median_screen_time, 2),
-  "hours\n"
-)
-
-cat(
-  "Standard deviation:",
-  round(overall_sd_screen_time, 2),
-  "hours\n"
-)
-
-# --------------------------------------------------------------
-# Define a reusable descriptive statistics function.
-# --------------------------------------------------------------
-
-calculate_descriptive_statistics <- function(values) {
-  
-  # Calculate sample size.
-  sample_size <- length(values)
-  
-  # Calculate arithmetic mean.
-  mean_value <- mean(values)
-  
-  # Calculate median.
-  median_value <- median(values)
-  
-  # Calculate sample standard deviation.
-  standard_deviation <- sd(values)
-  
-  # Calculate sample variance.
-  variance_value <- var(values)
-  
-  # Calculate minimum value.
-  minimum_value <- min(values)
-  
-  # Calculate maximum value.
-  maximum_value <- max(values)
-  
-  # Calculate the first quartile.
-  first_quartile <- quantile(
-    values,
-    probs = 0.25,
-    names = FALSE
+# Calculate descriptive statistics using a reusable function.
+descriptive_statistics <- function(values) {
+  data.frame(
+    Sample_Size = length(values),
+    Mean = mean(values),
+    Median = median(values),
+    Standard_Deviation = sd(values),
+    Variance = var(values),
+    Minimum = min(values),
+    Q1 = quantile(values, 0.25, names = FALSE),
+    Q3 = quantile(values, 0.75, names = FALSE),
+    Maximum = max(values),
+    IQR = IQR(values),
+    Standard_Error = sd(values) / sqrt(length(values))
   )
-  
-  # Calculate the third quartile.
-  third_quartile <- quantile(
-    values,
-    probs = 0.75,
-    names = FALSE
-  )
-  
-  # Calculate interquartile range.
-  interquartile_range <- IQR(values)
-  
-  # Calculate standard error of the mean.
-  standard_error <- standard_deviation / sqrt(sample_size)
-  
-  # Combine calculated statistics into a data frame.
-  descriptive_results <- data.frame(
-    
-    Sample_Size = sample_size,
-    Mean = mean_value,
-    Median = median_value,
-    Standard_Deviation = standard_deviation,
-    Variance = variance_value,
-    Minimum = minimum_value,
-    Q1 = first_quartile,
-    Q3 = third_quartile,
-    Maximum = maximum_value,
-    IQR = interquartile_range,
-    Standard_Error = standard_error
-    
-  )
-  
-  # Return the calculated statistics.
-  return(descriptive_results)
-  
 }
 
-
-# --------------------------------------------------------------
-# Calculate descriptive statistics for the poor sleep group.
-# --------------------------------------------------------------
-
-poor_sleep_statistics <- calculate_descriptive_statistics(
-  poor_sleep_screen_time
-)
-
-# Calculate descriptive statistics for the comparison group.
-no_poor_sleep_statistics <- calculate_descriptive_statistics(
-  no_poor_sleep_screen_time
-)
-
-# Calculate descriptive statistics for the complete dataset.
-overall_statistics <- calculate_descriptive_statistics(
-  analysis_data$Avg_Daily_Screen_Time_hr
-)
-
-# Display results separately.
-cat("\nDescriptive statistics - Poor sleep:\n")
-print(poor_sleep_statistics)
-
-cat("\nDescriptive statistics - No poor sleep:\n")
-print(no_poor_sleep_statistics)
-
-cat("\nDescriptive statistics - Overall dataset:\n")
-print(overall_statistics)
-
-# --------------------------------------------------------------
-# Add descriptive labels to the statistical results.
-# --------------------------------------------------------------
-
-poor_sleep_statistics <- data.frame(
-  Sleep_Status = "Poor sleep",
-  poor_sleep_statistics
-)
-
-no_poor_sleep_statistics <- data.frame(
-  Sleep_Status = "No poor sleep",
-  no_poor_sleep_statistics
-)
-
-overall_statistics <- data.frame(
-  Sleep_Status = "Overall",
-  overall_statistics
-)
-
-# Combine the results into a single data frame.
+# Combine group-specific and overall statistics.
 descriptive_statistics_table <- rbind(
-  
-  poor_sleep_statistics,
-  
-  no_poor_sleep_statistics,
-  
-  overall_statistics
-  
-)
-
-# Display the combined descriptive statistics.
-cat("\nCombined descriptive statistics:\n")
-
-print(
-  descriptive_statistics_table,
-  row.names = FALSE
-)
-
-# Export the combined table.
-write.csv(
-  
-  descriptive_statistics_table,
-  
-  file = file.path(
-    results_directory,
-    "02_Descriptive_Statistics.csv"
+  data.frame(
+    Sleep_Status = "Poor sleep",
+    descriptive_statistics(poor_sleep)
   ),
-  
+  data.frame(
+    Sleep_Status = "No poor sleep",
+    descriptive_statistics(no_poor_sleep)
+  ),
+  data.frame(
+    Sleep_Status = "Overall",
+    descriptive_statistics(
+      analysis_data$Avg_Daily_Screen_Time_hr
+    )
+  )
+)
+
+print(descriptive_statistics_table, row.names = FALSE)
+
+write.csv(
+  descriptive_statistics_table,
+  file.path(results_directory, "02_Descriptive_Statistics.csv"),
   row.names = FALSE
-  
 )
 
-# --------------------------------------------------------------
-# Compare the means and medians between both groups.
-# --------------------------------------------------------------
+mean_difference <- mean(poor_sleep) - mean(no_poor_sleep)
 
-mean_poor_sleep <- mean(
-  poor_sleep_screen_time
-)
+cat("\nMean age:", mean(analysis_data$Age), "years\n")
+cat("Mean screen time difference:", mean_difference, "hours\n")
+cat("Mean screen time difference:", mean_difference * 60, "minutes\n")
 
-mean_no_poor_sleep <- mean(
-  no_poor_sleep_screen_time
-)
-
-median_poor_sleep <- median(
-  poor_sleep_screen_time
-)
-
-median_no_poor_sleep <- median(
-  no_poor_sleep_screen_time
-)
-
-# Calculate the difference between group means in hours.
-mean_difference_hours <- (
-  mean_poor_sleep - mean_no_poor_sleep
-)
-
-# Convert the difference from hours to minutes.
-mean_difference_minutes <- (
-  mean_difference_hours * 60
-)
-
-# Calculate the difference between group medians.
-median_difference <- (
-  median_poor_sleep - median_no_poor_sleep
-)
-
-# Display the preliminary comparisons.
-cat("\nPreliminary group comparisons:\n")
-
-cat(
-  "Mean difference:",
-  round(mean_difference_hours, 3),
-  "hours\n"
-)
-
-cat(
-  "Mean difference:",
-  round(mean_difference_minutes, 2),
-  "minutes\n"
-)
-
-cat(
-  "Median difference:",
-  round(median_difference, 3),
-  "hours\n"
-)
-
-cat("\nDescriptive statistical analysis completed.\n")
 
 # ==============================================================
-# SECTION 5: DATA VISUALISATION
+# SECTION 5: DATA VISUALISATION AND ASSUMPTION ASSESSMENT
 # ==============================================================
 
-cat("\n")
-cat("====================================================\n")
-cat("SECTION 5: DATA VISUALISATION\n")
-cat("====================================================\n")
+cat("\nSECTION 5: DATA VISUALISATION\n")
 
-# Define consistent colours for both analytical groups.
-poor_sleep_colour <- "#D69243"
+group_colours <- c("#D69243", "#5486B8")
 
-no_poor_sleep_colour <- "#5486B8"
-
-# Combine colours in the same order as the factor levels.
-group_colours <- c(
-  poor_sleep_colour,
-  no_poor_sleep_colour
-)
-
-# Define the dimensions of the exported images.
 image_width <- 2400
-
 image_height <- 1800
-
-# Define image resolution in dots per inch.
-# 300 DPI is appropriate for academic reports.
 image_resolution <- 300
 
-# Define common group labels.
-group_labels <- c(
-  "Poor sleep",
-  "No poor sleep"
-)
 
 # --------------------------------------------------------------
-# FIGURE 1: Comparative boxplot
+# Figure 1: Comparative boxplot
 # --------------------------------------------------------------
 
-# Define the output filename.
-boxplot_filename <- file.path(
-  visualisation_directory,
-  "01_Screen_Time_Boxplot.png"
-)
-
-# Open a PNG graphics device.
 png(
-  
-  filename = boxplot_filename,
-  
+  file.path(visualisation_directory, "01_Screen_Time_Boxplot.png"),
   width = image_width,
-  
   height = image_height,
-  
   res = image_resolution
-  
 )
 
-# Configure the plot margins.
-par(
-  mar = c(5, 5, 5, 2)
-)
+par(mar = c(5, 5, 4, 2))
 
-# Generate the comparative boxplot.
 boxplot(
-  
   Avg_Daily_Screen_Time_hr ~ Sleep_Status,
-  
   data = analysis_data,
-  
-  # Main plot title.
-  main = "Daily Screen Time by Recorded Poor Sleep Status",
-  
-  # Horizontal axis label.
+  main = "Daily Screen Time by Poor Sleep Status",
   xlab = "Recorded sleep status",
-  
-  # Vertical axis label with measurement units.
   ylab = "Average daily screen time (hours)",
-  
-  # Group-specific colours.
   col = group_colours,
-  
-  # Border colour.
   border = "grey30",
-  
-  # Display potential outliers.
   outline = TRUE,
-  
-  # Define outlier appearance.
   pch = 16,
-  
   cex = 0.5,
-  
-  # Start the vertical scale at zero.
   ylim = c(
     0,
     max(analysis_data$Avg_Daily_Screen_Time_hr) + 1
   ),
-  
-  # Provide group labels and sample sizes.
-  names = c(
-    
-    paste0(
-      "Poor sleep\n(n = ",
-      n_poor_sleep,
-      ")"
-    ),
-    
-    paste0(
-      "No poor sleep\n(n = ",
-      n_no_poor_sleep,
-      ")"
-    )
-    
-  )
-  
+  names = paste0(group_labels, " (n = ", group_sizes, ")")
 )
 
-# Add horizontal reference gridlines.
-abline(
-  h = seq(0, 14, by = 2),
-  col = "grey85",
-  lty = 3
-)
-
-# Add points indicating the mean screen time of each group.
 points(
-  
-  x = c(1, 2),
-  
-  y = c(
-    mean_poor_sleep,
-    mean_no_poor_sleep
-  ),
-  
+  x = 1:2,
+  y = group_means,
   pch = 18,
-  
   col = "black",
-  
   cex = 1.8
-  
 )
 
-# Add an informative legend.
 legend(
-  
   "topright",
-  
-  legend = c(
-    "Poor sleep",
-    "No poor sleep",
-    "Group mean"
-  ),
-  
+  legend = c(group_labels, "Group mean"),
+  col = c(group_colours, "black"),
   pch = c(15, 15, 18),
-  
-  col = c(
-    group_colours,
-    "black"
-  ),
-  
   bty = "n",
-  
   cex = 0.8
-  
 )
 
-# Close the graphics device and save the image.
 dev.off()
 
-# Confirm that the plot was generated.
-cat("\nFigure 1 generated:", boxplot_filename, "\n")
 
 # --------------------------------------------------------------
-# FIGURE 2: Grouped histogram
+# Figure 2: Grouped histogram
 # --------------------------------------------------------------
 
-# Define common histogram bin width in hours.
-histogram_bin_width <- 0.5
-
-# Calculate an appropriate upper boundary for both histograms.
+# Use identical half-hour intervals for both groups.
 histogram_upper_limit <- ceiling(
-  
-  max(
-    analysis_data$Avg_Daily_Screen_Time_hr
-  ) / histogram_bin_width
-  
-) * histogram_bin_width
+  max(analysis_data$Avg_Daily_Screen_Time_hr) * 2
+) / 2
 
-# Define identical bin boundaries for both groups.
 histogram_breaks <- seq(
-  
-  from = 0,
-  
-  to = histogram_upper_limit,
-  
-  by = histogram_bin_width
-  
+  0,
+  max(0.5, histogram_upper_limit),
+  by = 0.5
 )
 
-# Calculate histogram information for the poor sleep group.
 poor_sleep_histogram <- hist(
-  
-  poor_sleep_screen_time,
-  
+  poor_sleep,
   breaks = histogram_breaks,
-  
-  plot = FALSE,
-  
-  include.lowest = TRUE
-  
+  include.lowest = TRUE,
+  plot = FALSE
 )
 
-# Calculate histogram information for the no poor sleep group.
 no_poor_sleep_histogram <- hist(
-  
-  no_poor_sleep_screen_time,
-  
+  no_poor_sleep,
   breaks = histogram_breaks,
-  
-  plot = FALSE,
-  
-  include.lowest = TRUE
-  
+  include.lowest = TRUE,
+  plot = FALSE
 )
 
-# Calculate a shared vertical axis limit.
-maximum_histogram_density <- max(
-  
+maximum_density <- max(
   poor_sleep_histogram$density,
-  
   no_poor_sleep_histogram$density
-  
 )
 
-# Define the output filename.
-histogram_filename <- file.path(
-  visualisation_directory,
-  "02_Screen_Time_Histogram.png"
+histogram_colours <- adjustcolor(
+  group_colours,
+  alpha.f = 0.55
 )
 
-# Open the PNG graphics device.
 png(
-  
-  filename = histogram_filename,
-  
+  file.path(visualisation_directory, "02_Screen_Time_Histogram.png"),
   width = image_width,
-  
   height = image_height,
-  
   res = image_resolution
-  
 )
 
-# Configure the margins.
-par(
-  mar = c(5, 5, 5, 2)
-)
+par(mar = c(5, 5, 4, 2))
 
-# Plot the poor sleep histogram.
 plot(
-  
   poor_sleep_histogram,
-  
   freq = FALSE,
-  
   main = "Distribution of Daily Screen Time by Sleep Status",
-  
   xlab = "Average daily screen time (hours)",
-  
   ylab = "Probability density (per hour)",
-  
-  col = adjustcolor(
-    poor_sleep_colour,
-    alpha.f = 0.55
-  ),
-  
+  col = histogram_colours[1],
   border = "white",
-  
-  xlim = c(
-    0,
-    histogram_upper_limit
-  ),
-  
-  ylim = c(
-    0,
-    maximum_histogram_density * 1.20
-  )
-  
+  xlim = range(histogram_breaks),
+  ylim = c(0, maximum_density * 1.2)
 )
 
-# Overlay the histogram for children without recorded poor sleep.
 plot(
-  
   no_poor_sleep_histogram,
-  
   freq = FALSE,
-  
   add = TRUE,
-  
-  col = adjustcolor(
-    no_poor_sleep_colour,
-    alpha.f = 0.55
-  ),
-  
+  col = histogram_colours[2],
   border = "white"
-  
 )
 
-# Add a vertical line showing the poor sleep group mean.
 abline(
-  
-  v = mean_poor_sleep,
-  
-  col = poor_sleep_colour,
-  
-  lwd = 3,
-  
+  v = group_means,
+  col = group_colours,
+  lwd = 2,
   lty = 2
-  
 )
 
-# Add a vertical line showing the comparison group mean.
-abline(
-  
-  v = mean_no_poor_sleep,
-  
-  col = no_poor_sleep_colour,
-  
-  lwd = 3,
-  
-  lty = 2
-  
-)
-
-# Add a legend describing the distributions and mean lines.
 legend(
-  
   "topright",
-  
   legend = c(
-    "Poor sleep",
-    "No poor sleep",
+    group_labels,
     "Poor sleep mean",
     "No poor sleep mean"
   ),
-  
-  col = c(
-    group_colours,
-    group_colours
-  ),
-  
+  col = c(histogram_colours, group_colours),
   pch = c(15, 15, NA, NA),
-  
   lty = c(0, 0, 2, 2),
-  
   lwd = 2,
-  
   bty = "n",
-  
   cex = 0.8
-  
 )
 
-# Save the histogram.
 dev.off()
 
-cat("\nFigure 2 generated:", histogram_filename, "\n")
 
 # --------------------------------------------------------------
-# FIGURE 3: Normal Q-Q plots
+# Figure 3: Normal Q-Q plots
 # --------------------------------------------------------------
 
-# Define the output filename.
-qqplot_filename <- file.path(
-  visualisation_directory,
-  "03_Normality_QQ_Plots.png"
-)
-
-# Open a wider PNG graphics device for two plots.
 png(
-  
-  filename = qqplot_filename,
-  
+  file.path(visualisation_directory, "03_Normality_QQ_Plots.png"),
   width = 3000,
-  
   height = 1500,
-  
   res = image_resolution
-  
 )
 
-# Create a layout containing one row and two columns.
 par(
-  
   mfrow = c(1, 2),
-  
   mar = c(5, 5, 4, 2),
-  
   oma = c(0, 0, 3, 0)
-  
 )
 
-# Generate a normal Q-Q plot for the poor sleep group.
-qqnorm(
+for (i in seq_along(screen_time_groups)) {
   
-  poor_sleep_screen_time,
+  values <- screen_time_groups[[i]]
   
-  main = "Poor Sleep Group",
-  
-  xlab = "Theoretical normal quantiles",
-  
-  ylab = "Observed screen time (hours)",
-  
-  col = poor_sleep_colour,
-  
-  pch = 16,
-  
-  cex = 0.4
-  
-)
-
-# Add the theoretical normal reference line.
-qqline(
-  
-  poor_sleep_screen_time,
-  
-  col = "black",
-  
-  lwd = 2,
-  
-  lty = 2
-  
-)
-
-# Add a legend.
-legend(
-  
-  "topleft",
-  
-  legend = c(
-    "Observed values",
-    "Normal reference"
-  ),
-  
-  col = c(
-    poor_sleep_colour,
-    "black"
-  ),
-  
-  pch = c(16, NA),
-  
-  lty = c(0, 2),
-  
-  bty = "n",
-  
-  cex = 0.7
-  
-)
-
-# Generate a normal Q-Q plot for the no poor sleep group.
-qqnorm(
-  
-  no_poor_sleep_screen_time,
-  
-  main = "No Poor Sleep Group",
-  
-  xlab = "Theoretical normal quantiles",
-  
-  ylab = "Observed screen time (hours)",
-  
-  col = no_poor_sleep_colour,
-  
-  pch = 16,
-  
-  cex = 0.4
-  
-)
-
-# Add the theoretical normal reference line.
-qqline(
-  
-  no_poor_sleep_screen_time,
-  
-  col = "black",
-  
-  lwd = 2,
-  
-  lty = 2
-  
-)
-
-# Add a legend.
-legend(
-  
-  "topleft",
-  
-  legend = c(
-    "Observed values",
-    "Normal reference"
-  ),
-  
-  col = c(
-    no_poor_sleep_colour,
-    "black"
-  ),
-  
-  pch = c(16, NA),
-  
-  lty = c(0, 2),
-  
-  bty = "n",
-  
-  cex = 0.7
-  
-)
-
-# Add a shared title above both plots.
-mtext(
-  
-  "Normal Q-Q Plots of Daily Screen Time",
-  
-  outer = TRUE,
-  
-  cex = 1.3,
-  
-  font = 2
-  
-)
-
-# Save both plots into the same PNG file.
-dev.off()
-
-cat("\nFigure 3 generated:", qqplot_filename, "\n")
-
-# --------------------------------------------------------------
-# Calculate confidence intervals for individual group means.
-# --------------------------------------------------------------
-
-calculate_mean_confidence_interval <- function(
+  qqnorm(
     values,
-    conf_level = 0.95
-) {
-  
-  # Calculate sample size.
-  sample_size <- length(values)
-  
-  # Calculate the group mean.
-  sample_mean <- mean(values)
-  
-  # Calculate the group standard deviation.
-  sample_sd <- sd(values)
-  
-  # Calculate standard error.
-  standard_error <- sample_sd / sqrt(sample_size)
-  
-  # Calculate the critical t-value.
-  critical_t_value <- qt(
-    
-    p = (1 + conf_level) / 2,
-    
-    df = sample_size - 1
-    
+    main = group_labels[i],
+    xlab = "Theoretical normal quantiles",
+    ylab = "Observed screen time (hours)",
+    col = group_colours[i],
+    pch = 16,
+    cex = 0.4
   )
   
-  # Calculate margin of error.
-  margin_of_error <- critical_t_value * standard_error
-  
-  # Calculate the lower confidence limit.
-  lower_limit <- sample_mean - margin_of_error
-  
-  # Calculate the upper confidence limit.
-  upper_limit <- sample_mean + margin_of_error
-  
-  # Return the calculated information.
-  return(
-    
-    data.frame(
-      
-      Mean = sample_mean,
-      
-      Lower_CI = lower_limit,
-      
-      Upper_CI = upper_limit
-      
-    )
-    
+  qqline(
+    values,
+    col = "black",
+    lwd = 2,
+    lty = 2
   )
   
+  legend(
+    "topleft",
+    legend = c("Observed values", "Normal reference"),
+    col = c(group_colours[i], "black"),
+    pch = c(16, NA),
+    lty = c(0, 2),
+    bty = "n",
+    cex = 0.7
+  )
 }
 
-# Calculate the confidence interval for the poor sleep group.
-poor_sleep_ci <- calculate_mean_confidence_interval(
-  poor_sleep_screen_time,
-  confidence_level
+mtext(
+  "Normal Q-Q Plots of Daily Screen Time",
+  outer = TRUE,
+  font = 2,
+  cex = 1.3
 )
 
-# Calculate the confidence interval for the comparison group.
-no_poor_sleep_ci <- calculate_mean_confidence_interval(
-  no_poor_sleep_screen_time,
-  confidence_level
-)
+dev.off()
 
-# Combine the confidence interval information.
-mean_comparison_data <- rbind(
+
+# --------------------------------------------------------------
+# Figure 4: Group means with 95% confidence intervals
+# --------------------------------------------------------------
+
+# Calculate individual group mean confidence intervals.
+mean_confidence_interval <- function(values) {
   
-  data.frame(
-    Sleep_Status = "Poor sleep",
-    poor_sleep_ci
-  ),
+  sample_mean <- mean(values)
   
-  data.frame(
-    Sleep_Status = "No poor sleep",
-    no_poor_sleep_ci
+  margin_of_error <- qt(
+    (1 + confidence_level) / 2,
+    df = length(values) - 1
+  ) * sd(values) / sqrt(length(values))
+  
+  c(
+    Mean = sample_mean,
+    Lower_CI = sample_mean - margin_of_error,
+    Upper_CI = sample_mean + margin_of_error
   )
-  
+}
+
+mean_comparison_data <- as.data.frame(
+  t(sapply(screen_time_groups, mean_confidence_interval))
 )
 
-cat("\nGroup mean confidence intervals:\n")
 print(mean_comparison_data)
 
-# --------------------------------------------------------------
-# FIGURE 4: Group mean comparison with 95% confidence intervals
-# --------------------------------------------------------------
-
-# Define the output filename.
-mean_comparison_filename <- file.path(
-  
-  visualisation_directory,
-  
-  "04_Mean_Screen_Time_Comparison.png"
-  
-)
-
-# Open a PNG graphics device.
 png(
-  
-  filename = mean_comparison_filename,
-  
+  file.path(
+    visualisation_directory,
+    "04_Mean_Screen_Time_Comparison.png"
+  ),
   width = image_width,
-  
   height = image_height,
-  
   res = image_resolution
-  
 )
 
-# Configure the margins.
-par(
-  mar = c(5, 5, 5, 2)
-)
+par(mar = c(5, 5, 4, 2))
 
-# Define horizontal positions for the two groups.
-group_positions <- c(1, 2)
-
-# Generate the main plot containing both group means.
 plot(
-  
-  x = group_positions,
-  
+  x = 1:2,
   y = mean_comparison_data$Mean,
-  
-  main = "Mean Daily Screen Time with 95% Confidence Intervals",
-  
+  main = "Mean Screen Time with 95% Confidence Intervals",
   xlab = "Recorded sleep status",
-  
   ylab = "Mean daily screen time (hours)",
-  
   xlim = c(0.5, 2.5),
-  
-  ylim = c(
-    0,
-    max(mean_comparison_data$Upper_CI) + 0.7
-  ),
-  
+  ylim = c(0, max(mean_comparison_data$Upper_CI) + 0.7),
   xaxt = "n",
-  
   pch = 19,
-  
   cex = 2,
-  
   col = group_colours
-  
 )
 
-# Add descriptive horizontal axis labels.
-axis(
-  
-  side = 1,
-  
-  at = group_positions,
-  
-  labels = group_labels
-  
-)
+axis(1, at = 1:2, labels = group_labels)
 
-# Add light horizontal reference gridlines.
-abline(
-  
-  h = seq(0, 6, by = 1),
-  
-  col = "grey85",
-  
-  lty = 3
-  
-)
-
-# Add vertical confidence interval error bars.
 arrows(
-  
-  x0 = group_positions,
-  
+  x0 = 1:2,
   y0 = mean_comparison_data$Lower_CI,
-  
-  x1 = group_positions,
-  
+  x1 = 1:2,
   y1 = mean_comparison_data$Upper_CI,
-  
   angle = 90,
-  
   code = 3,
-  
-  length = 0.10,
-  
-  lwd = 3,
-  
+  length = 0.1,
+  lwd = 2,
   col = group_colours
-  
 )
 
-# Add the numerical group means above each point.
 text(
-  
-  x = group_positions,
-  
+  x = 1:2,
   y = mean_comparison_data$Upper_CI + 0.2,
-  
-  labels = paste0(
-    round(mean_comparison_data$Mean, 2),
-    " hours"
-  ),
-  
-  cex = 1
-  
+  labels = sprintf("%.2f hours", mean_comparison_data$Mean)
 )
 
-# Add a legend.
 legend(
-  
   "bottomright",
-  
   legend = c(
     "Poor sleep mean",
     "No poor sleep mean",
     "95% confidence interval"
   ),
-  
-  col = c(
-    group_colours,
-    "black"
-  ),
-  
+  col = c(group_colours, "black"),
   pch = c(19, 19, NA),
-  
   lty = c(0, 0, 1),
-  
   bty = "n",
-  
   cex = 0.8
-  
 )
 
-# Save the mean comparison figure.
 dev.off()
 
-cat(
-  "\nFigure 4 generated:",
-  mean_comparison_filename,
-  "\n"
-)
 
 # --------------------------------------------------------------
-# Identify potential outliers using the IQR method.
+# Statistical assumption assessment
 # --------------------------------------------------------------
 
-identify_outliers <- function(values) {
-  
-  # Calculate the first quartile.
-  q1 <- quantile(
-    values,
-    0.25,
-    names = FALSE
-  )
-  
-  # Calculate the third quartile.
-  q3 <- quantile(
-    values,
-    0.75,
-    names = FALSE
-  )
-  
-  # Calculate the interquartile range.
-  iqr_value <- q3 - q1
-  
-  # Calculate lower and upper outlier boundaries.
-  lower_boundary <- q1 - (1.5 * iqr_value)
-  
-  upper_boundary <- q3 + (1.5 * iqr_value)
-  
-  # Identify values outside the boundaries.
-  outlier_values <- values[
-    values < lower_boundary |
-      values > upper_boundary
-  ]
-  
-  # Return a summary of the potential outliers.
-  return(
-    
-    data.frame(
-      
-      Lower_Boundary = lower_boundary,
-      
-      Upper_Boundary = upper_boundary,
-      
-      Potential_Outliers = length(outlier_values),
-      
-      Outlier_Percentage = (
-        length(outlier_values) / length(values)
-      ) * 100
-      
-    )
-    
-  )
-  
-}
-
-# Calculate potential outliers for both groups.
-poor_sleep_outliers <- identify_outliers(
-  poor_sleep_screen_time
-)
-
-no_poor_sleep_outliers <- identify_outliers(
-  no_poor_sleep_screen_time
-)
-
-# Combine the outlier assessment results.
-outlier_summary <- rbind(
-  
-  data.frame(
-    Sleep_Status = "Poor sleep",
-    poor_sleep_outliers
+# Identify potential outliers without removing valid observations.
+outlier_summary <- data.frame(
+  Sleep_Status = group_labels,
+  Potential_Outliers = sapply(
+    screen_time_groups,
+    function(values) length(boxplot.stats(values)$out)
   ),
-  
-  data.frame(
-    Sleep_Status = "No poor sleep",
-    no_poor_sleep_outliers
-  )
-  
+  row.names = NULL
 )
 
-cat("\nPotential outlier assessment:\n")
+cat("\nPotential outliers:\n")
 print(outlier_summary, row.names = FALSE)
 
-# --------------------------------------------------------------
-# Assess the assumptions relevant to Welch's t-test.
-# --------------------------------------------------------------
+cat("\nGroup variances:\n")
+print(group_variances)
 
-cat("\nStatistical assumption assessment:\n")
-
-# Assumption 1: Numerical dependent variable.
 cat(
-  
-  "Numerical dependent variable:",
-  
-  is.numeric(
-    analysis_data$Avg_Daily_Screen_Time_hr
-  ),
-  
+  "Variance ratio:",
+  max(group_variances) / min(group_variances),
   "\n"
-  
 )
 
-# Assumption 2: Two non-overlapping comparison groups.
-cat(
-  
-  "Number of sleep status groups:",
-  
-  nlevels(analysis_data$Sleep_Status),
-  
-  "\n"
-  
-)
+# Welch's t-test accommodates unequal population variances.
+# Large sample sizes support approximate normality of sample means.
+# Independence is assumed but cannot be verified from the CSV.
 
-# Assumption 3: Independence.
-# Independence cannot be established through the CSV alone.
-cat(
-  
-  "Independence: assumed but cannot be verified",
-  
-  "without participant and sampling documentation.\n"
-  
-)
-
-# Assumption 4: Distribution of the sample means.
-# Large group sample sizes support approximate normality
-# of the sampling distributions under suitable conditions.
-cat("\nGroup sample sizes:\n")
-print(table(analysis_data$Sleep_Status))
-
-# Assumption 5: Comparison of group variances.
-# Welch's t-test does not require equal population variances.
-variance_poor_sleep <- var(
-  poor_sleep_screen_time
-)
-
-variance_no_poor_sleep <- var(
-  no_poor_sleep_screen_time
-)
-
-# Display sample variances.
-cat(
-  
-  "\nPoor sleep group variance:",
-  
-  round(variance_poor_sleep, 4),
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "No poor sleep group variance:",
-  
-  round(variance_no_poor_sleep, 4),
-  
-  "\n"
-  
-)
-
-# Calculate the ratio of the larger variance to the smaller.
-variance_ratio <- max(
-  
-  variance_poor_sleep,
-  
-  variance_no_poor_sleep
-  
-) / min(
-  
-  variance_poor_sleep,
-  
-  variance_no_poor_sleep
-  
-)
-
-cat(
-  
-  "Larger-to-smaller sample variance ratio:",
-  
-  round(variance_ratio, 4),
-  
-  "\n"
-  
-)
-
-cat("\nVisualisation and assumption assessment completed.\n")
 
 # ==============================================================
-# SECTION 6: INFERENTIAL STATISTICAL ANALYSIS
+# SECTION 6: HYPOTHESIS TESTING AND EFFECT SIZE
 # ==============================================================
 
-cat("\n")
-cat("====================================================\n")
-cat("SECTION 6: HYPOTHESIS TESTING\n")
-cat("====================================================\n")
+cat("\nSECTION 6: HYPOTHESIS TESTING\n")
 
-# Display the research question.
-cat("\nResearch question:\n")
-
-cat(
-  
-  "Is there a statistically significant difference in mean",
-  
-  "daily screen time between children with and without",
-  
-  "recorded poor sleep?\n"
-  
-)
-
-# Display the null hypothesis.
-cat("\nNull hypothesis (H0):\n")
-
-cat(
-  
-  "Mean daily screen time is equal between the two groups.\n"
-  
-)
-
-# Display the alternative hypothesis.
-cat("\nAlternative hypothesis (H1):\n")
-
-cat(
-  
-  "Mean daily screen time differs between the two groups.\n"
-  
-)
-
-# Display the selected test.
-cat("\nStatistical test: Welch's independent samples t-test\n")
-
-# Display the type of alternative hypothesis.
-cat("Alternative hypothesis: Two-sided\n")
-
-# Display the significance and confidence levels.
+cat("H0: Mean daily screen time is equal between both groups.\n")
+cat("H1: Mean daily screen time differs between both groups.\n")
 cat("Significance level:", alpha, "\n")
 
-cat(
-  "Confidence level:",
-  confidence_level * 100,
-  "%\n"
-)
-
-# --------------------------------------------------------------
-# Perform the primary statistical hypothesis test.
-# --------------------------------------------------------------
-
+# Perform a two-tailed Welch's independent samples t-test.
 welch_test_result <- t.test(
-  
-  # First independent sample.
-  x = poor_sleep_screen_time,
-  
-  # Second independent sample.
-  y = no_poor_sleep_screen_time,
-  
-  # Test for a difference in either direction.
+  x = poor_sleep,
+  y = no_poor_sleep,
   alternative = "two.sided",
-  
-  # Hypothesised difference under the null hypothesis.
   mu = 0,
-  
-  # The samples are independent, not paired.
   paired = FALSE,
-  
-  # Do not assume equal population variances.
   var.equal = FALSE,
-  
-  # Calculate a 95% confidence interval.
   conf.level = confidence_level
-  
 )
-
-# Display the complete R statistical test output.
-cat("\nWelch's independent samples t-test results:\n")
 
 print(welch_test_result)
 
-# --------------------------------------------------------------
-# Extract the individual components of Welch's t-test.
-# --------------------------------------------------------------
-
-# Extract the calculated t-statistic.
-t_statistic <- as.numeric(
-  welch_test_result$statistic
-)
-
-# Extract the Welch-Satterthwaite degrees of freedom.
-degrees_of_freedom <- as.numeric(
-  welch_test_result$parameter
-)
-
-# Extract the calculated p-value.
-p_value <- welch_test_result$p.value
-
-# Extract the lower confidence interval boundary.
-confidence_interval_lower <- welch_test_result$conf.int[1]
-
-# Extract the upper confidence interval boundary.
-confidence_interval_upper <- welch_test_result$conf.int[2]
-
-# Extract the estimated mean for the poor sleep group.
-estimated_mean_poor_sleep <- as.numeric(
-  welch_test_result$estimate[1]
-)
-
-# Extract the estimated mean for the comparison group.
-estimated_mean_no_poor_sleep <- as.numeric(
-  welch_test_result$estimate[2]
-)
-
-# Calculate the difference between estimated group means.
-estimated_mean_difference <- (
+# Calculate Cohen's d using the pooled sample standard deviation.
+calculate_cohens_d <- function(x, y) {
   
-  estimated_mean_poor_sleep -
-    
-    estimated_mean_no_poor_sleep
+  n1 <- length(x)
+  n2 <- length(y)
   
-)
-
-# Display the extracted statistics.
-cat("\nExtracted statistical test results:\n")
-
-cat(
-  "t-statistic:",
-  round(t_statistic, 4),
-  "\n"
-)
-
-cat(
-  "Degrees of freedom:",
-  round(degrees_of_freedom, 4),
-  "\n"
-)
-
-# Display the exact computed p-value in scientific notation.
-cat(
-  
-  "p-value:",
-  
-  format(
-    p_value,
-    scientific = TRUE,
-    digits = 8
-  ),
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "Mean difference:",
-  
-  round(estimated_mean_difference, 4),
-  
-  "hours\n"
-  
-)
-
-cat(
-  
-  "95% confidence interval:",
-  
-  "[",
-  
-  round(confidence_interval_lower, 4),
-  
-  ",",
-  
-  round(confidence_interval_upper, 4),
-  
-  "] hours\n"
-  
-)
-
-# --------------------------------------------------------------
-# Independently verify Welch's t-test calculations.
-# --------------------------------------------------------------
-
-# Calculate the variance of the first group mean.
-variance_of_mean_poor_sleep <- (
-  
-  variance_poor_sleep / n_poor_sleep
-  
-)
-
-# Calculate the variance of the second group mean.
-variance_of_mean_no_poor_sleep <- (
-  
-  variance_no_poor_sleep / n_no_poor_sleep
-  
-)
-
-# Calculate the standard error of the difference.
-standard_error_difference <- sqrt(
-  
-  variance_of_mean_poor_sleep +
-    
-    variance_of_mean_no_poor_sleep
-  
-)
-
-# Calculate Welch's t-statistic manually.
-manual_t_statistic <- (
-  
-  mean_poor_sleep - mean_no_poor_sleep
-  
-) / standard_error_difference
-
-# Calculate the numerator of the degrees-of-freedom formula.
-df_numerator <- (
-  
-  variance_of_mean_poor_sleep +
-    
-    variance_of_mean_no_poor_sleep
-  
-)^2
-
-# Calculate the denominator of the degrees-of-freedom formula.
-df_denominator <- (
-  
-  variance_of_mean_poor_sleep^2 /
-    
-    (n_poor_sleep - 1)
-  
-) + (
-  
-  variance_of_mean_no_poor_sleep^2 /
-    
-    (n_no_poor_sleep - 1)
-  
-)
-
-# Calculate Welch-Satterthwaite degrees of freedom.
-manual_degrees_of_freedom <- (
-  
-  df_numerator / df_denominator
-  
-)
-
-# Calculate the two-tailed p-value manually.
-manual_p_value <- 2 * pt(
-  
-  q = -abs(manual_t_statistic),
-  
-  df = manual_degrees_of_freedom
-  
-)
-
-# Display the independently calculated results.
-cat("\nManual statistical verification:\n")
-
-cat(
-  
-  "Manually calculated t-statistic:",
-  
-  round(manual_t_statistic, 6),
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "Manually calculated degrees of freedom:",
-  
-  round(manual_degrees_of_freedom, 6),
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "Manually calculated p-value:",
-  
-  format(
-    manual_p_value,
-    scientific = TRUE,
-    digits = 8
-  ),
-  
-  "\n"
-  
-)
-
-# Verify that manual and built-in results agree.
-stopifnot(
-  
-  isTRUE(
-    
-    all.equal(
-      manual_t_statistic,
-      t_statistic
-    )
-    
-  ),
-  
-  isTRUE(
-    
-    all.equal(
-      manual_degrees_of_freedom,
-      degrees_of_freedom
-    )
-    
-  ),
-  
-  isTRUE(
-    
-    all.equal(
-      log(manual_p_value),
-      log(p_value)
-    )
-    
+  pooled_sd <- sqrt(
+    ((n1 - 1) * var(x) + (n2 - 1) * var(y)) /
+      (n1 + n2 - 2)
   )
   
-)
-
-cat("\nManual verification passed successfully.\n")
-
-# --------------------------------------------------------------
-# Determine whether the null hypothesis should be rejected.
-# --------------------------------------------------------------
-
-cat("\nHypothesis testing decision:\n")
-
-# Compare the calculated p-value with alpha.
-if (p_value < alpha) {
-  
-  hypothesis_decision <- "Reject H0"
-  
-  cat("The p-value is less than the significance level.\n")
-  
-  cat("Decision: Reject the null hypothesis.\n")
-  
-  cat(
-    
-    "There is a statistically significant difference in",
-    
-    "mean daily screen time between the two groups.\n"
-    
-  )
-  
-} else {
-  
-  hypothesis_decision <- "Do not reject H0"
-  
-  cat(
-    
-    "The p-value is greater than or equal to",
-    
-    "the significance level.\n"
-    
-  )
-  
-  cat("Decision: Do not reject the null hypothesis.\n")
-  
-  cat(
-    
-    "There is insufficient statistical evidence to",
-    
-    "conclude that the group means differ.\n"
-    
-  )
-  
-}
-
-# --------------------------------------------------------------
-# Calculate the standardised effect size using Cohen's d.
-# --------------------------------------------------------------
-
-calculate_cohens_d <- function(group_one, group_two) {
-  
-  # Calculate the sample sizes.
-  n1 <- length(group_one)
-  
-  n2 <- length(group_two)
-  
-  # Calculate the group means.
-  mean1 <- mean(group_one)
-  
-  mean2 <- mean(group_two)
-  
-  # Calculate the group variances.
-  variance1 <- var(group_one)
-  
-  variance2 <- var(group_two)
-  
-  # Calculate the weighted pooled variance.
-  pooled_variance <- (
-    
-    ((n1 - 1) * variance1) +
-      
-      ((n2 - 1) * variance2)
-    
-  ) / (n1 + n2 - 2)
-  
-  # Calculate the pooled standard deviation.
-  pooled_standard_deviation <- sqrt(
-    pooled_variance
-  )
-  
-  # Prevent division by zero.
-  if (pooled_standard_deviation == 0) {
+  if (pooled_sd == 0) {
     return(NA_real_)
   }
   
-  # Calculate Cohen's d.
-  effect_size <- (
-    
-    mean1 - mean2
-    
-  ) / pooled_standard_deviation
-  
-  # Return the standardised effect size.
-  return(effect_size)
-  
+  (mean(x) - mean(y)) / pooled_sd
 }
 
-# Calculate the primary effect size.
 cohens_d <- calculate_cohens_d(
-  
-  poor_sleep_screen_time,
-  
-  no_poor_sleep_screen_time
-  
+  poor_sleep,
+  no_poor_sleep
 )
 
-# Display the effect size.
-cat("\nEffect size assessment:\n")
+# Interpret the effect size using conventional thresholds.
+absolute_d <- abs(cohens_d)
 
-cat(
-  "Cohen's d:",
-  round(cohens_d, 4),
-  "\n"
-)
-
-# --------------------------------------------------------------
-# Interpret Cohen's d using conventional reference thresholds.
-# --------------------------------------------------------------
-
-# Use the absolute value to classify effect magnitude.
-absolute_effect_size <- abs(cohens_d)
-
-# Classify the effect size.
-if (is.na(absolute_effect_size)) {
-  
-  effect_size_interpretation <- "Undefined"
-  
-} else if (absolute_effect_size < 0.20) {
-  
-  effect_size_interpretation <- "Negligible"
-  
-} else if (absolute_effect_size < 0.50) {
-  
-  effect_size_interpretation <- "Small"
-  
-} else if (absolute_effect_size < 0.80) {
-  
-  effect_size_interpretation <- "Medium"
-  
+effect_size_classification <- if (is.na(absolute_d)) {
+  "Undefined"
+} else if (absolute_d < 0.2) {
+  "Negligible"
+} else if (absolute_d < 0.5) {
+  "Small"
+} else if (absolute_d < 0.8) {
+  "Medium"
 } else {
-  
-  effect_size_interpretation <- "Large"
-  
+  "Large"
 }
 
-# Display the effect size classification.
-cat(
-  
-  "Conventional effect size classification:",
-  
-  effect_size_interpretation,
-  
-  "\n"
-  
-)
+# Determine the hypothesis testing decision.
+hypothesis_decision <- if (
+  welch_test_result$p.value < alpha
+) {
+  "Reject H0"
+} else {
+  "Do not reject H0"
+}
 
-# --------------------------------------------------------------
-# Create a structured table containing hypothesis test results.
-# --------------------------------------------------------------
-
+# Summarise the primary statistical results.
 statistical_test_summary <- data.frame(
-  
   Statistical_Test = "Welch Two Sample t-test",
-  
   Alternative_Hypothesis = "Two-sided",
-  
-  Sample_Size_Poor_Sleep = n_poor_sleep,
-  
-  Sample_Size_No_Poor_Sleep = n_no_poor_sleep,
-  
-  Mean_Poor_Sleep = estimated_mean_poor_sleep,
-  
-  Mean_No_Poor_Sleep = estimated_mean_no_poor_sleep,
-  
-  Mean_Difference_Hours = estimated_mean_difference,
-  
-  Mean_Difference_Minutes = estimated_mean_difference * 60,
-  
-  Standard_Error = standard_error_difference,
-  
-  T_Statistic = t_statistic,
-  
-  Degrees_Of_Freedom = degrees_of_freedom,
-  
-  P_Value = p_value,
-  
-  Significance_Level = alpha,
-  
-  Confidence_Level = confidence_level,
-  
-  Lower_Confidence_Interval = confidence_interval_lower,
-  
-  Upper_Confidence_Interval = confidence_interval_upper,
-  
-  Cohens_D = cohens_d,
-  
-  Effect_Size_Classification = effect_size_interpretation,
-  
-  Hypothesis_Decision = hypothesis_decision
-  
-)
-
-# Display the complete statistical results table.
-cat("\nComplete statistical test summary:\n")
-
-print(
-  statistical_test_summary,
-  row.names = FALSE
-)
-
-# Export the results as a CSV file.
-write.csv(
-  
-  statistical_test_summary,
-  
-  file = file.path(
-    
-    results_directory,
-    
-    "03_Welch_T_Test_Results.csv"
-    
+  Sample_Size_Poor_Sleep = length(poor_sleep),
+  Sample_Size_No_Poor_Sleep = length(no_poor_sleep),
+  Mean_Poor_Sleep = mean(poor_sleep),
+  Mean_No_Poor_Sleep = mean(no_poor_sleep),
+  Mean_Difference_Hours = mean_difference,
+  Mean_Difference_Minutes = mean_difference * 60,
+  Standard_Error = sqrt(
+    var(poor_sleep) / length(poor_sleep) +
+      var(no_poor_sleep) / length(no_poor_sleep)
   ),
-  
-  row.names = FALSE
-  
+  T_Statistic = unname(welch_test_result$statistic),
+  Degrees_Of_Freedom = unname(welch_test_result$parameter),
+  P_Value = welch_test_result$p.value,
+  Significance_Level = alpha,
+  Confidence_Level = confidence_level,
+  Lower_Confidence_Interval = welch_test_result$conf.int[1],
+  Upper_Confidence_Interval = welch_test_result$conf.int[2],
+  Cohens_D = cohens_d,
+  Effect_Size_Classification = effect_size_classification,
+  Hypothesis_Decision = hypothesis_decision
 )
 
-cat("\nInferential statistical analysis completed.\n")
+print(statistical_test_summary, row.names = FALSE)
+
+write.csv(
+  statistical_test_summary,
+  file.path(results_directory, "03_Welch_T_Test_Results.csv"),
+  row.names = FALSE
+)
+
+cat("\nCohen's d:", cohens_d, "\n")
+cat("Effect size:", effect_size_classification, "\n")
+cat("Hypothesis decision:", hypothesis_decision, "\n")
+
 
 # ==============================================================
 # SECTION 7: SENSITIVITY ANALYSIS
 # ==============================================================
 
-cat("\n")
-cat("====================================================\n")
-cat("SECTION 7: SENSITIVITY ANALYSIS\n")
-cat("====================================================\n")
+cat("\nSECTION 7: SENSITIVITY ANALYSIS\n")
 
-# Create a separate dataset containing unique observations.
-# This does not modify the primary analytical dataset.
-sensitivity_data <- unique(
-  analysis_data
-)
+# Retain identical rows in the primary analysis because unique
+# participant identifiers are unavailable. Exclude them only
+# for the sensitivity analysis.
 
-# Calculate the original sample size.
-original_sample_size <- nrow(
-  analysis_data
-)
-
-# Calculate the sensitivity analysis sample size.
-sensitivity_sample_size <- nrow(
-  sensitivity_data
-)
-
-# Calculate the number of identical rows excluded.
-excluded_records <- (
-  
-  original_sample_size -
-    
-    sensitivity_sample_size
-  
-)
-
-# Display the sensitivity analysis sample sizes.
-cat(
-  
-  "\nOriginal sample size:",
-  
-  original_sample_size,
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "Sensitivity analysis sample size:",
-  
-  sensitivity_sample_size,
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "Identical rows excluded:",
-  
-  excluded_records,
-  
-  "\n"
-  
-)
-
-
-# --------------------------------------------------------------
-# Extract screen time observations after excluding identical rows.
-# --------------------------------------------------------------
+sensitivity_data <- analysis_data[
+  !duplicated(screen_time_data),
+]
 
 sensitivity_poor_sleep <- sensitivity_data$Avg_Daily_Screen_Time_hr[
   sensitivity_data$Sleep_Status == "Poor sleep"
@@ -2547,573 +759,163 @@ sensitivity_no_poor_sleep <- sensitivity_data$Avg_Daily_Screen_Time_hr[
   sensitivity_data$Sleep_Status == "No poor sleep"
 ]
 
-# Calculate updated sample sizes.
-sensitivity_n_poor_sleep <- length(
-  sensitivity_poor_sleep
-)
-
-sensitivity_n_no_poor_sleep <- length(
-  sensitivity_no_poor_sleep
-)
-
-# Display updated group sample sizes.
-cat(
-  
-  "\nSensitivity analysis - Poor sleep group:",
-  
-  sensitivity_n_poor_sleep,
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "Sensitivity analysis - No poor sleep group:",
-  
-  sensitivity_n_no_poor_sleep,
-  
-  "\n"
-  
-)
-
-# --------------------------------------------------------------
-# Repeat the statistical test using unique observations only.
-# --------------------------------------------------------------
-
+# Repeat Welch's t-test after excluding identical records.
 sensitivity_test_result <- t.test(
-  
-  x = sensitivity_poor_sleep,
-  
-  y = sensitivity_no_poor_sleep,
-  
+  sensitivity_poor_sleep,
+  sensitivity_no_poor_sleep,
   alternative = "two.sided",
-  
-  mu = 0,
-  
-  paired = FALSE,
-  
   var.equal = FALSE,
-  
   conf.level = confidence_level
-  
 )
-
-# Display the sensitivity analysis test output.
-cat("\nSensitivity analysis Welch's t-test:\n")
 
 print(sensitivity_test_result)
 
-# Extract the sensitivity analysis p-value.
-sensitivity_p_value <- sensitivity_test_result$p.value
-
-# Calculate the updated mean difference.
 sensitivity_mean_difference <- (
-  
   mean(sensitivity_poor_sleep) -
-    
     mean(sensitivity_no_poor_sleep)
-  
 )
 
-# Calculate the updated standardised effect size.
 sensitivity_cohens_d <- calculate_cohens_d(
-  
   sensitivity_poor_sleep,
-  
   sensitivity_no_poor_sleep
-  
 )
 
-# Determine the sensitivity analysis hypothesis decision.
-if (sensitivity_p_value < alpha) {
-  
-  sensitivity_decision <- "Reject H0"
-  
+sensitivity_decision <- if (
+  sensitivity_test_result$p.value < alpha
+) {
+  "Reject H0"
 } else {
-  
-  sensitivity_decision <- "Do not reject H0"
-  
+  "Do not reject H0"
 }
 
-cat(
-  
-  "\nSensitivity analysis decision:",
-  
-  sensitivity_decision,
-  
-  "\n"
-  
-)
-
-# --------------------------------------------------------------
-# Compare results before and after excluding identical rows.
-# --------------------------------------------------------------
-
+# Compare primary and sensitivity analysis results.
 sensitivity_comparison_table <- data.frame(
-  
   Analysis_Type = c(
-    
     "Primary analysis",
-    
     "Sensitivity analysis"
-    
   ),
-  
   Total_Observations = c(
-    
-    original_sample_size,
-    
-    sensitivity_sample_size
-    
+    nrow(analysis_data),
+    nrow(sensitivity_data)
   ),
-  
+  Excluded_Records = c(0, duplicate_count),
   Poor_Sleep_Sample_Size = c(
-    
-    n_poor_sleep,
-    
-    sensitivity_n_poor_sleep
-    
+    length(poor_sleep),
+    length(sensitivity_poor_sleep)
   ),
-  
   No_Poor_Sleep_Sample_Size = c(
-    
-    n_no_poor_sleep,
-    
-    sensitivity_n_no_poor_sleep
-    
+    length(no_poor_sleep),
+    length(sensitivity_no_poor_sleep)
   ),
-  
   Mean_Difference_Hours = c(
-    
-    estimated_mean_difference,
-    
+    mean_difference,
     sensitivity_mean_difference
-    
   ),
-  
   T_Statistic = c(
-    
-    t_statistic,
-    
-    as.numeric(
-      sensitivity_test_result$statistic
-    )
-    
+    unname(welch_test_result$statistic),
+    unname(sensitivity_test_result$statistic)
   ),
-  
   Degrees_Of_Freedom = c(
-    
-    degrees_of_freedom,
-    
-    as.numeric(
-      sensitivity_test_result$parameter
-    )
-    
+    unname(welch_test_result$parameter),
+    unname(sensitivity_test_result$parameter)
   ),
-  
   P_Value = c(
-    
-    p_value,
-    
-    sensitivity_p_value
-    
+    welch_test_result$p.value,
+    sensitivity_test_result$p.value
   ),
-  
   Lower_Confidence_Interval = c(
-    
-    confidence_interval_lower,
-    
+    welch_test_result$conf.int[1],
     sensitivity_test_result$conf.int[1]
-    
   ),
-  
   Upper_Confidence_Interval = c(
-    
-    confidence_interval_upper,
-    
+    welch_test_result$conf.int[2],
     sensitivity_test_result$conf.int[2]
-    
   ),
-  
-  Cohens_D = c(
-    
-    cohens_d,
-    
-    sensitivity_cohens_d
-    
-  ),
-  
+  Cohens_D = c(cohens_d, sensitivity_cohens_d),
   Hypothesis_Decision = c(
-    
     hypothesis_decision,
-    
     sensitivity_decision
-    
   )
-  
 )
 
-# Display the combined sensitivity analysis results.
-cat("\nPrimary and sensitivity analysis comparison:\n")
+print(sensitivity_comparison_table, row.names = FALSE)
 
-print(
-  
-  sensitivity_comparison_table,
-  
-  row.names = FALSE
-  
-)
-
-# Export the sensitivity analysis results.
 write.csv(
-  
   sensitivity_comparison_table,
-  
-  file = file.path(
-    
-    results_directory,
-    
-    "04_Sensitivity_Analysis.csv"
-    
-  ),
-  
+  file.path(results_directory, "04_Sensitivity_Analysis.csv"),
   row.names = FALSE
-  
 )
 
-# --------------------------------------------------------------
-# Determine whether the hypothesis testing decision changes.
-# --------------------------------------------------------------
+cat("\nIdentical records excluded:", duplicate_count, "\n")
 
-cat("\nRobustness assessment:\n")
-
-# Compare the decisions of both statistical tests.
-if (hypothesis_decision == sensitivity_decision) {
-  
-  cat(
-    
-    "The hypothesis testing decision remains unchanged",
-    
-    "after excluding identical observations.\n"
-    
-  )
-  
-  cat(
-    
-    "The statistical conclusion is robust to this",
-    
-    "specific preprocessing decision.\n"
-    
-  )
-  
-} else {
-  
-  cat(
-    
-    "The hypothesis testing decision changes after",
-    
-    "excluding identical observations.\n"
-    
-  )
-  
-  cat(
-    
-    "The influence of identical observations requires",
-    
-    "further investigation.\n"
-    
-  )
-  
-}
-
-# Calculate the absolute change in the estimated mean difference.
-absolute_mean_difference_change <- abs(
-  
-  estimated_mean_difference -
-    
-    sensitivity_mean_difference
-  
-)
-
-# Display the change in the estimated difference.
 cat(
-  
-  "\nAbsolute change in mean difference:",
-  
-  round(absolute_mean_difference_change, 4),
-  
-  "hours\n"
-  
-)
-
-# Convert the change to minutes.
-cat(
-  
   "Absolute change in mean difference:",
-  
-  round(absolute_mean_difference_change * 60, 2),
-  
-  "minutes\n"
-  
-)
-
-cat("\nSensitivity analysis completed successfully.\n")
-
-# ==============================================================
-# SECTION 8: FINAL PROJECT SUMMARY
-# ==============================================================
-
-cat("\n")
-cat("====================================================\n")
-cat("FINAL PROJECT SUMMARY\n")
-cat("====================================================\n")
-
-# Display the total number of observations.
-cat(
-  
-  "\nTotal observations analysed:",
-  
-  nrow(analysis_data),
-  
-  "\n"
-  
-)
-
-# Display the group sample sizes.
-cat(
-  
-  "Poor sleep group sample size:",
-  
-  n_poor_sleep,
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "No poor sleep group sample size:",
-  
-  n_no_poor_sleep,
-  
-  "\n"
-  
-)
-
-# Display the estimated group means.
-cat(
-  
-  "\nMean screen time - Poor sleep:",
-  
-  round(mean_poor_sleep, 4),
-  
+  abs(mean_difference - sensitivity_mean_difference),
   "hours\n"
-  
 )
 
-cat(
-  
-  "Mean screen time - No poor sleep:",
-  
-  round(mean_no_poor_sleep, 4),
-  
-  "hours\n"
-  
-)
-
-# Display the difference between the group means.
-cat(
-  
-  "Mean difference:",
-  
-  round(mean_difference_hours, 4),
-  
-  "hours\n"
-  
-)
-
-cat(
-  
-  "Mean difference:",
-  
-  round(mean_difference_minutes, 2),
-  
-  "minutes\n"
-  
-)
-
-# Display the main statistical test results.
-cat(
-  
-  "\nWelch t-statistic:",
-  
-  round(t_statistic, 4),
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "Degrees of freedom:",
-  
-  round(degrees_of_freedom, 4),
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "p-value:",
-  
-  format(
-    p_value,
-    scientific = TRUE,
-    digits = 8
-  ),
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "95% confidence interval:",
-  
-  round(confidence_interval_lower, 4),
-  
-  "to",
-  
-  round(confidence_interval_upper, 4),
-  
-  "hours\n"
-  
-)
-
-# Display the effect size.
-cat(
-  
-  "Cohen's d:",
-  
-  round(cohens_d, 4),
-  
-  "\n"
-  
-)
-
-cat(
-  
-  "Effect size classification:",
-  
-  effect_size_interpretation,
-  
-  "\n"
-  
-)
-
-# Display the final hypothesis decision.
-cat(
-  
-  "\nFinal hypothesis decision:",
-  
-  hypothesis_decision,
-  
-  "\n"
-  
-)
-
-# Display the sensitivity analysis decision.
-cat(
-  
-  "Sensitivity analysis decision:",
-  
-  sensitivity_decision,
-  
-  "\n"
-  
-)
-
-# --------------------------------------------------------------
-# Verify that the expected output files exist.
-# --------------------------------------------------------------
-
-expected_output_files <- c(
-  
-  file.path(
-    results_directory,
-    "01_Data_Quality_Summary.csv"
-  ),
-  
-  file.path(
-    results_directory,
-    "02_Descriptive_Statistics.csv"
-  ),
-  
-  file.path(
-    results_directory,
-    "03_Welch_T_Test_Results.csv"
-  ),
-  
-  file.path(
-    results_directory,
-    "04_Sensitivity_Analysis.csv"
-  ),
-  
-  file.path(
-    visualisation_directory,
-    "01_Screen_Time_Boxplot.png"
-  ),
-  
-  file.path(
-    visualisation_directory,
-    "02_Screen_Time_Histogram.png"
-  ),
-  
-  file.path(
-    visualisation_directory,
-    "03_Normality_QQ_Plots.png"
-  ),
-  
-  file.path(
-    visualisation_directory,
-    "04_Mean_Screen_Time_Comparison.png"
-  )
-  
-)
-
-# Check whether each expected file exists.
-output_verification <- data.frame(
-  
-  Output_File = expected_output_files,
-  
-  File_Generated = file.exists(
-    expected_output_files
-  )
-  
-)
-
-# Display output verification results.
-cat("\nOutput file verification:\n")
-
-print(
-  
-  output_verification,
-  
-  row.names = FALSE
-  
-)
-
-# Stop execution if any expected output is missing.
-if (!all(output_verification$File_Generated)) {
-  
-  stop(
-    
-    "One or more expected output files were not generated."
-    
-  )
-  
+if (hypothesis_decision == sensitivity_decision) {
+  cat("Hypothesis decision remains unchanged.\n")
+} else {
+  cat("Hypothesis decision changes after excluding identical rows.\n")
 }
 
-cat("\nAll expected output files are available.\n")
+
+# ==============================================================
+# SECTION 8: FINAL ANALYSIS SUMMARY
+# ==============================================================
+
+cat("\n====================================================\n")
+cat("FINAL STATISTICAL ANALYSIS RESULTS\n")
+cat("====================================================\n")
+
+cat("Total observations:", nrow(analysis_data), "\n")
+
+cat("Poor sleep group:", length(poor_sleep), "\n")
+cat("No poor sleep group:", length(no_poor_sleep), "\n")
+
+cat(
+  "Mean screen time - Poor sleep:",
+  round(mean(poor_sleep), 4),
+  "hours\n"
+)
+
+cat(
+  "Mean screen time - No poor sleep:",
+  round(mean(no_poor_sleep), 4),
+  "hours\n"
+)
+
+cat(
+  "Mean difference:",
+  round(mean_difference, 4),
+  "hours\n"
+)
+
+cat(
+  "Mean difference:",
+  round(mean_difference * 60, 2),
+  "minutes\n"
+)
+
+cat("Welch t-statistic:", welch_test_result$statistic, "\n")
+cat("Degrees of freedom:", welch_test_result$parameter, "\n")
+
+cat(
+  "P-value:",
+  format(welch_test_result$p.value, scientific = TRUE),
+  "\n"
+)
+
+cat(
+  "95% confidence interval:",
+  round(welch_test_result$conf.int, 4),
+  "hours\n"
+)
+
+cat("Cohen's d:", round(cohens_d, 4), "\n")
+cat("Effect size:", effect_size_classification, "\n")
+cat("Primary analysis decision:", hypothesis_decision, "\n")
+cat("Sensitivity analysis decision:", sensitivity_decision, "\n")
+
+cat("\nAnalysis completed successfully.\n")
